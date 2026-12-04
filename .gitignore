@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+# Blazor / publish output
+publish/
+wwwroot/_framework/
+# local scratch
+*.log

@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- .NET 10 LTS; pass -p:MspTfm=net9.0 to build with an older SDK -->
+    <MspTfm Condition="'$(MspTfm)' == ''">net10.0</MspTfm>
+    <TargetFramework>$(MspTfm)</TargetFramework>
+  </PropertyGroup>
+</Project>

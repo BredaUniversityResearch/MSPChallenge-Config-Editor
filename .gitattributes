@@ -1,0 +1,9 @@
+* text=auto
+*.cs text eol=lf
+*.csproj text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+# config files are compared byte for byte (golden tests): never convert line endings
+*.json -text
+*.scriban -text
+tests/golden/** -text
