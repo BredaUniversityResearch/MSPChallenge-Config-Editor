@@ -1,0 +1,11 @@
+{{-
+# Set gear type name extraction method by number. The gear type name is extracted from the fleet name.
+#   0 = take the fleet name as-is. So the fleet name matches the gear type.
+#   1 = take all after the dash. E.g. for EMS: Gr-Bottom trawlers
+#   2 = take all but the last word. E.g. for WBS: Pelagic Germany
+_GearTypeNameExtractionMethod = 0
+-}}
+{{ ## includes: common_func.json.scriban ## }}
+{{-
+createGlobals(this)
+-}}

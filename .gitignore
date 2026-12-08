@@ -10,3 +10,5 @@ publish/
 wwwroot/_framework/
 # local scratch
 *.log
+# extracted from tests/golden.zip by the test runner
+tests/golden/

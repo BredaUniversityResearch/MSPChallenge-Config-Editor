@@ -946,6 +946,12 @@ files arrive**.
 | L3 bytes | `FinalConfigWriter` output equals `golden/final` bytes | Settles the number-text question. Working hypothesis (yours): `1.0` stays `1.0`. Counter-evidence in the PHP code: `ConfigOrder` writes whole floats as ints and `ConfigOrderTest` asserts `1.0` -> `1` for final and normalized configs. The writer has the option; the first golden `final/` file decides, and the other setting is deleted. Region and generic files always keep the number text as written, whatever the answer. |
 | R1 round trip | open and save without a change gives identical bytes, for every generic and region file in `golden/split` | Reader/writer exactness (R-SAVE-5) |
 
+**Resolved (golden run, config-tools 6.0.5-pre).** The final configs contain no `1.0`: whole floats are written as integers
+(the PHP `ConfigOrderTest` is right). The normalized and split files have none either, because normalize already
+converts them. So the C# final writer writes whole floats as ints, and region/generic files keep the text they have.
+All six finals are byte-identical to the C# merge output (L1, L2 and L3), and all seven split files round-trip byte for
+byte (R1).
+
 ### 12.3 Unit tests ported or written for phase 1
 
 From `tests.md`: all merge rules in the table of 2.2, one test each at least; parents (missing, ambiguous naming both

@@ -2,6 +2,7 @@ using System.Text;
 using MspConfig.Core.Json;
 using MspConfig.Core.Merge;
 using MspConfig.Core.Scriban;
+using MspConfig.Core.Shape;
 
 // Self-contained test runner (no NuGet needed). Usage:
 //   dotnet run                                  all tests
@@ -32,6 +33,61 @@ if (args.Length >= 3 && args[0] == "scriban")
         Console.WriteLine($"first difference at {k}:\nexpected {a.Substring(Math.Max(0, k - 80), Math.Min(200, a.Length - Math.Max(0, k - 80)))}\ngot      {b.Substring(Math.Max(0, k - 80), Math.Min(200, b.Length - Math.Max(0, k - 80)))}");
     }
     return;
+}
+
+if (args.Length >= 1 && args[0] == "golden")
+{
+    var gdir = args.Length >= 2 ? args[1] : GoldenZip.Ensure();
+    var split = Path.Combine(gdir, "split");
+    var gsrc = new DirSource(split);
+    var files = Directory.GetFiles(split, "*.json", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal).ToList();
+    foreach (var f in files)
+    {
+        var text = File.ReadAllText(f, new UTF8Encoding(false));
+        var rel = Path.GetRelativePath(split, f);
+        Check("R1 round trip " + rel, JsonWriter.Pretty(JsonReader.Parse(text).Root) == text);
+        var doc = JsonReader.Parse(text).Root;
+        if (ParentChain.IsGeneric(doc)) continue;
+        var finalPath = Path.Combine(gdir, "final", rel);
+        if (!File.Exists(finalPath)) { Check("final exists " + rel, false); continue; }
+        var expectedText = File.ReadAllText(finalPath, new UTF8Encoding(false));
+        try
+        {
+            var warnings = new List<string>();
+            var gpool = ParentChain.PoolOf(gsrc, doc);
+            var gmerged = RegionMerger.Merge(gpool, doc, warnings);
+            var got = JsonWriter.Pretty(gmerged);
+            var same = got == expectedText;
+            var l1 = JEquality.Same(gmerged, JsonReader.Parse(expectedText).Root);
+            Check($"L1 semantic {rel}", l1);
+            var view = ProvenanceBuilder.Build(gpool, doc, gmerged);
+            var viewLayers = view.Find("datamodel")!.Find("meta")!.Children!;
+            Check($"provenance {rel}: one node per layer, all labelled", viewLayers.Count == gmerged.GetObject("datamodel")!.GetArray("meta")!.Count
+                && viewLayers.All(l => l.Children!.Count > 0 && l.Find("layer_name")!.Origin == Origin.Region));
+            Console.WriteLine($"  {rel}: {viewLayers.Count} layers, {viewLayers.Count(l => l.Note == "from_generic")} from generic, {view.OverrideCount} non-generic nodes");
+            Check($"L2/L3 ordered bytes {rel}", same);
+            if (!same)
+            {
+                var k = Enumerable.Range(0, Math.Min(got.Length, expectedText.Length)).FirstOrDefault(i => got[i] != expectedText[i]);
+                var lo = Math.Max(0, k - 150);
+                Console.WriteLine($"  first byte difference at {k}:\n  expected: {expectedText.Substring(lo, Math.Min(300, expectedText.Length - lo)).Replace("\n", "\\n")}\n  got:      {got.Substring(lo, Math.Min(300, got.Length - lo)).Replace("\n", "\\n")}");
+            }
+            foreach (var w in warnings.Take(3)) Console.WriteLine("  warning: " + w);
+        }
+        catch (Exception e) { Check("merge " + rel, false, e.Message); }
+    }
+    Console.WriteLine($"{count - fails}/{count} golden checks passed");
+    Environment.Exit(fails == 0 ? 0 : 1);
+}
+
+// ---- Scriban sample pair (tests/data/scriban)
+var sdir = GoldenZip.FindUp("data/scriban");
+if (sdir != null)
+{
+    var sj = JsonReader.Parse(File.ReadAllText(Path.Combine(sdir, "NS_Basic.json"), new UTF8Encoding(false))).Root;
+    var sx = File.ReadAllText(Path.Combine(sdir, "NS_Basic.json.scriban"), new UTF8Encoding(false));
+    var sinc = File.ReadAllText(Path.Combine(sdir, "include.json.scriban"), new UTF8Encoding(false));
+    Check("scriban sample NS_Basic: whole file identical", ScribanTemplateGenerator.Generate(sj, sinc) == sx);
 }
 
 // ---- Json
@@ -143,6 +199,60 @@ Problem("loop", ParentProblemCode.Loop, new MemSource { ["gen.json"] = Generic.R
 Problem("required", ParentProblemCode.Required, new MemSource(), "{\"datamodel\":{\"meta\":[{\"msp_config_generic_name\":\"A\"}]}}");
 Check("isGeneric", ParentChain.IsGeneric(P(Generic)) && !ParentChain.IsGeneric(P(Region)));
 
+
+// ---- Provenance (same fixtures as the merge tests)
+var vroot = ProvenanceBuilder.Build(P(Generic), P(Region), merged);
+var vdm = vroot.Find("datamodel")!;
+var vl0 = vdm.Find("meta")!.Children![0];
+Check("label: inherited layer field is generic", vl0.Find("layer_geotype")!.Origin == Origin.Generic);
+Check("label: overridden layer field keeps inherited value", vl0.Find("layer_short")!.Origin == Origin.Overridden && ((JString)vl0.Find("layer_short")!.Inherited!).Value == "a");
+Check("label: layer_name is always region", vl0.Find("layer_name")!.Origin == Origin.Region);
+Check("label: layer from generic / region-only", vl0.Note == "from_generic" && vdm.Find("meta")!.Children![2].Note == "region_only");
+var vprops = vl0.Find("layer_info_properties")!.Children!;
+Check("label: info properties generic / container / region", vprops[0].Origin == Origin.Generic && vprops[1].Origin == Origin.Container && vprops[2].Origin == Origin.Region);
+Check("label: info property field overridden", vprops[1].Find("x")!.Origin == Origin.Overridden);
+var vrs = vdm.Find("restrictions")!;
+Check("label: restrictions generic and region items", vrs.Children![0].Children![0].Origin == Origin.Generic && vrs.Children[1].Children![0].Origin == Origin.Region);
+var vsim = vdm.Find("simulation_settings")!;
+Check("label: CEL generic, MEL overridden, container counts", vsim.Find("CEL")!.Origin == Origin.Generic && vsim.Find("MEL")!.Origin == Origin.Overridden && vsim.OverrideCount > 0);
+var vsel = vsim.Find("SEL")!;
+Check("label: SEL additive items", vsel.Find("shipping_lane_layers")!.Children![0].Origin == Origin.Generic && vsel.Find("shipping_lane_layers")!.Children![1].Origin == Origin.Region);
+Check("label: SEL nested container", vsel.Find("x")!.Find("y")!.Origin == Origin.Generic && vsel.Find("x")!.Find("z")!.Origin == Origin.Region);
+Check("label: other datamodel keys are region", vdm.Find("restrictions") != null && ProvenanceBuilder.Build(P(Generic), P("{\"datamodel\":{\"meta\":[],\"edition_name\":\"e\"}}"),
+    RegionMerger.Merge(P(Generic), P("{\"datamodel\":{\"meta\":[],\"edition_name\":\"e\"}}"))).Find("datamodel")!.Find("edition_name")!.Origin == Origin.Region);
+var vnone = ProvenanceBuilder.Build(P(Generic), P("{\"datamodel\":{\"meta\":[],\"simulation_settings\":{\"CEL\":null}}}"),
+    RegionMerger.Merge(P(Generic), P("{\"datamodel\":{\"meta\":[],\"simulation_settings\":{\"CEL\":null}}}")));
+Check("label: region null is none, with the inherited value", vnone.Find("datamodel")!.Find("simulation_settings")!.Find("CEL")!.Origin == Origin.None
+    && vnone.Find("datamodel")!.Find("simulation_settings")!.Find("CEL")!.Inherited != null);
+
+// ---- Shape (copilot task section 9)
+const string OldCfg = "{\"metadata\":{\"config_version\":\"1\"},\"datamodel\":{\"a\":1,\"CEL\":{\"c\":1},\"b\":[1],\"SEL\":null,\"MEL\":{\"m\":0.0},\"REL\":{\"r\":1},\"z\":2}}";
+Check("shape detect old", ShapeConverter.Detect(P(OldCfg)) == ConfigShape.Old);
+var conv = ShapeConverter.ToNewShape(P(OldCfg), out var wasConverted);
+var cdm = conv.GetObject("datamodel")!;
+Check("shape old converts: order, position and values", wasConverted && string.Join(",", cdm.Keys) == "a,simulation_settings,b,z"
+    && JsonWriter.Compact(cdm.Get("simulation_settings")!) == "{\"CEL\":{\"c\":1},\"SEL\":null,\"MEL\":{\"m\":0.0},\"REL\":{\"r\":1}}", JsonWriter.Compact(cdm));
+Check("shape new is unchanged", JsonWriter.Pretty(ShapeConverter.ToNewShape(conv, out var again)) == JsonWriter.Pretty(conv) && !again && ShapeConverter.Detect(conv) == ConfigShape.New);
+Check("shape round trip", JsonWriter.Pretty(ShapeConverter.ToNewShape(JsonReader.Parse(JsonWriter.Pretty(conv)).Root, out _)) == JsonWriter.Pretty(conv));
+var mixed = P("{\"datamodel\":{\"SEL\":{\"port_intensity\":5,\"shipping_lane_layers\":[\"A\"]},\"simulation_settings\":{\"CEL\":{\"k\":1},\"SEL\":{\"port_intensity\":3,\"extra\":1}}}}");
+Check("shape mixed detected", ShapeConverter.Detect(mixed) == ConfigShape.Mixed);
+Check("shape mixed: old key wins as a whole", JsonWriter.Compact(ShapeConverter.ToNewShape(mixed, out _).Get("datamodel")!) ==
+    "{\"simulation_settings\":{\"CEL\":{\"k\":1},\"SEL\":{\"port_intensity\":5,\"shipping_lane_layers\":[\"A\"]}}}");
+Check("shape mixed: old null over object", JsonWriter.Compact(ShapeConverter.ToNewShape(P("{\"datamodel\":{\"SEL\":null,\"simulation_settings\":{\"SEL\":{\"a\":1}}}}"), out _)) .Contains("\"SEL\":null"));
+var noSims = ShapeConverter.ToNewShape(P("{\"datamodel\":{\"a\":1}}"), out var c0);
+Check("shape: nothing invented", !c0 && ShapeConverter.Detect(noSims) == ConfigShape.NoSimulations && !noSims.GetObject("datamodel")!.Has("simulation_settings"));
+Check("shape stripped refused (parent)", ShapeConverter.Detect(P("{\"metadata\":{\"parent\":null},\"datamodel\":{}}")) == ConfigShape.Stripped);
+Check("shape stripped refused (generic layer)", ShapeConverter.Detect(P("{\"datamodel\":{\"meta\":[{\"msp_config_generic_name\":\"x\"}]}}")) == ConfigShape.Stripped);
+Check("shape keeps old layer fields", JsonWriter.Compact(ShapeConverter.ToNewShape(P("{\"datamodel\":{\"meta\":[{\"layer_information\":\"i\",\"layer_width\":1}],\"CEL\":{}}}"), out _).GetObject("datamodel")!.Get("meta")!).Contains("layer_information"));
+
+// ---- Metadata
+var stamped = P("{\"metadata\":{\"config_version\":\"7\",\"errors\":[]},\"datamodel\":{\"a\":1}}");
+MetadataStamper.Stamp(stamped, new DateTime(2026, 8, 31), "ed1");
+var smd = stamped.GetObject("metadata")!;
+Check("stamp metadata", smd.GetString("date_modified") == "31/08/2026" && smd.GetString("editor_version") == "ed1" && smd.GetString("config_version") == "7"
+    && ((JNumber)smd.Get("errors")!).Raw == "0" && smd.GetString("data_model_hash")!.Length == 64 && smd.GetString("data_model_hash")!.All(ch => char.IsAsciiHexDigitUpper(ch) || char.IsAsciiDigit(ch)));
+Check("hash follows the datamodel only", MetadataStamper.DataModelHash(stamped) == MetadataStamper.DataModelHash(P("{\"datamodel\":{\"a\":1}}")));
+
 // ---- Scriban
 string Body(string json, string? inc = null)
 {
@@ -170,4 +280,46 @@ class MemSource : Dictionary<string, string>, IParentSource
     public IReadOnlyList<string> PathsOf(string name) =>
         Keys.Where(k => Path.GetFileNameWithoutExtension(k) == name).ToList();
     public JObject Load(string path) => JsonReader.Parse(this[path]).Root;
+}
+
+class DirSource(string root) : IParentSource
+{
+    public IReadOnlyList<string> PathsOf(string name) =>
+        Directory.GetFiles(root, name + ".json", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(root, f)).ToList();
+    public JObject Load(string path) => JsonReader.Parse(File.ReadAllText(Path.Combine(root, path), new UTF8Encoding(false))).Root;
+}
+
+static class GoldenZip
+{
+    public static string? FindUp(string rel)
+    {
+        for (var d = new DirectoryInfo(Directory.GetCurrentDirectory()); d != null; d = d.Parent)
+        {
+            foreach (var c in new[] { Path.Combine(d.FullName, rel), Path.Combine(d.FullName, "tests", rel) })
+                if (Directory.Exists(c) || File.Exists(c)) return c;
+        }
+        return null;
+    }
+
+    /// <summary>Extracts tests/golden.zip to tests/golden (git ignored) when missing or older; returns that folder.</summary>
+    public static string Ensure()
+    {
+        var zip = FindUp("golden.zip") ?? throw new FileNotFoundException("tests/golden.zip not found");
+        using (var head = File.OpenRead(zip))
+        {
+            var b = new byte[2];
+            if (head.Read(b, 0, 2) < 2 || b[0] != (byte)'P' || b[1] != (byte)'K')
+                throw new InvalidOperationException("golden.zip is a Git LFS pointer, not the real file. Run: git lfs install && git lfs pull");
+        }
+        var root = Path.GetDirectoryName(zip)!;
+        var target = Path.Combine(root, "golden");
+        var stamp = Path.Combine(target, ".extracted");
+        if (!File.Exists(stamp) || File.GetLastWriteTimeUtc(stamp) < File.GetLastWriteTimeUtc(zip))
+        {
+            if (Directory.Exists(target)) Directory.Delete(target, true);
+            System.IO.Compression.ZipFile.ExtractToDirectory(zip, root);
+            File.WriteAllText(stamp, DateTime.UtcNow.ToString("o"));
+        }
+        return target;
+    }
 }
