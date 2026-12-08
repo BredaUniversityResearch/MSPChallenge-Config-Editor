@@ -307,9 +307,14 @@ static class GoldenZip
         var zip = FindUp("golden.zip") ?? throw new FileNotFoundException("tests/golden.zip not found");
         using (var head = File.OpenRead(zip))
         {
-            var b = new byte[2];
-            if (head.Read(b, 0, 2) < 2 || b[0] != (byte)'P' || b[1] != (byte)'K')
+            var b = new byte[40];
+            var n = head.Read(b, 0, b.Length);
+            var start = System.Text.Encoding.ASCII.GetString(b, 0, n);
+            if (start.StartsWith("version https://git-lfs", StringComparison.Ordinal))
                 throw new InvalidOperationException("golden.zip is a Git LFS pointer, not the real file. Run: git lfs install && git lfs pull");
+            if (!start.StartsWith("PK", StringComparison.Ordinal))
+                throw new InvalidOperationException("golden.zip is not a zip file (it starts with \"" + start[..Math.Min(4, start.Length)]
+                    + "\"). Rebuild it with ./update-golden.sh");
         }
         var root = Path.GetDirectoryName(zip)!;
         var target = Path.Combine(root, "golden");

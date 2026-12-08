@@ -7,3 +7,5 @@
 *.json -text
 *.scriban -text
 tests/golden/** -text
+# shell scripts must keep LF, or bash cannot run them on Windows
+*.sh text eol=lf

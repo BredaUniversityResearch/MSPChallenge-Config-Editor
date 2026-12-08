@@ -12,3 +12,6 @@ wwwroot/_framework/
 *.log
 # extracted from tests/golden.zip by the test runner
 tests/golden/
+# work folder of update-golden.sh
+.golden-work/
+.golden-git-error.txt
