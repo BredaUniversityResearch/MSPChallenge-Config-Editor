@@ -1,0 +1,67 @@
+@if (File == null)
+{
+    <p class="muted">Select a file in the tree.</p>
+}
+else
+{
+    <h3>@File.Name</h3>
+    <p class="path">@File.Path</p>
+    <p><FileBadges File="File" Duplicate="Workspace.Set.IsDuplicate(File)" /></p>
+    <dl>
+        <dt>Size</dt><dd>@(File.Size / 1024) KB</dd>
+        <dt>Modified</dt><dd>@DateTimeOffset.FromUnixTimeMilliseconds(File.LastModified).ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+    </dl>
+    @if (!string.IsNullOrEmpty(File.Message))
+    {
+        <p class="message @(File.Status == ClassifyStatus.Invalid ? "error" : "")">@File.Message</p>
+    }
+    @if (File.Kind == ConfigKind.Legacy && File.Status == ClassifyStatus.Done)
+    {
+        <p class="message">This config is in the old format. It is converted to the current format when you save it.</p>
+    }
+    @if (File.Status == ClassifyStatus.Done && File.Kind is ConfigKind.Region or ConfigKind.Generic && File.Parent != null)
+    {
+        <h4>Parent</h4>
+        <p>@File.Parent: @ParentState()</p>
+    }
+    @if (File.Status == ClassifyStatus.Done && File.Kind == ConfigKind.Generic && !File.IsTemplate)
+    {
+        var users = Workspace.Set.UsedBy(File.Name);
+        <h4>Used by (@users.Count)</h4>
+        @if (Workspace.Set.PendingCount > 0)
+        {
+            <p class="muted">Still classifying; the list may be incomplete.</p>
+        }
+        <ul>
+            @foreach (var u in users)
+            {
+                <li>@u.Path</li>
+            }
+        </ul>
+    }
+    @if (Workspace.Set.IsDuplicate(File))
+    {
+        <h4>Same name as</h4>
+        <ul>
+            @foreach (var p in Workspace.Set.PathsOf(File.Name).Where(p => p != File.Path))
+            {
+                <li>@p</li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
+    [Parameter] public FileEntry? File { get; set; }
+
+    private string ParentState()
+    {
+        var paths = Workspace.Set.PathsOf(File!.Parent!);
+        if (paths.Count == 0) return "missing (no file with that name)";
+        if (paths.Count > 1) return "ambiguous: " + string.Join(", ", paths);
+        var p = Workspace.Set.Find(paths[0])!;
+        if (p.Status == ClassifyStatus.Pending) return "found, checking…";
+        return p.Kind == ConfigKind.Generic ? "found (" + p.Path + ")" : "found, but it is not a generic config (" + p.Path + ")";
+    }
+}

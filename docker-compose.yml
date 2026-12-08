@@ -1,0 +1,11 @@
+# Local test setup. The installer (setup/install.ps1, later) writes the real one.
+services:
+  editor:
+    build: .
+    ports:
+      - "127.0.0.1:${MSP_PORT:-8080}:8080"
+    volumes:
+      - "${MSP_CONFIG_DIR:-./configs}:/data"
+    # user: "1000:1000"     # Linux: write files as yourself
+    # environment:
+    #   MSP_READ_ONLY: "true"

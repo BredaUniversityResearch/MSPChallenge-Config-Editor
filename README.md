@@ -1,4 +1,4 @@
-# MSP Challenge config editor (phase 1) - Core (milestone M1, in progress)
+# MSP Challenge config editor (phase 1) - milestones M1 (core) done, M2 (folder store and tree) in progress
 
 Build/test (a .NET 10 SDK; with a .NET 9 SDK add `-p:MspTfm=net9.0`), from `tests/MspConfig.Core.Tests`:
 
@@ -13,3 +13,13 @@ Build/test (a .NET 10 SDK; with a .NET 9 SDK add `-p:MspTfm=net9.0`), from `test
 `./update-golden.sh` rebuilds `tests/golden.zip` from the six pinned configs of MSPChallenge-Server and the output of the
 config tools. It expects the tools in `../MSPChallenge-Config-Tools` (or pass the folder, or it asks). Needs git, PHP 8.4,
 composer and a Bash (Git Bash, WSL, Linux). Then run `dotnet test --filter Golden`.
+
+## Running the editor (M2)
+
+    MSP_CONFIG_DIR=/path/to/configs docker compose up --build      # then http://localhost:8080
+
+Every sub folder of `MSP_CONFIG_DIR` is a root. See `docs/m2-folder-store.md` for the folder service, the stores, safety
+notes and the manual test list. Projects: `src/MspConfig.Core` (no I/O), `MspConfig.Stores` (directory and HTTP stores),
+`MspConfig.Server` (folder service + static host), `MspConfig.Editor.UI` (Razor components), `MspConfig.Web`
+(WebAssembly host). `dotnet test` from the repo root covers Core, the stores and the folder service; the Razor library
+compiles but has no component tests yet.

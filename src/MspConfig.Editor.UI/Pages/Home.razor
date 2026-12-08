@@ -1,0 +1,100 @@
+@page "/"
+@implements IDisposable
+@inject WorkspaceService Service
+@inject IJSRuntime Js
+@inject HttpClient Http
+
+<div class="app">
+    <aside class="side">
+        <div class="toolbar">
+            @if (_serverRoots.Count > 0)
+            {
+                <details>
+                    <summary>Server folders (@_serverRoots.Count)</summary>
+                    @foreach (var r in _serverRoots)
+                    {
+                        <div><button class="link" disabled="@IsOpen(r)" @onclick="() => OpenServerAsync(r)">@r.Name</button></div>
+                    }
+                </details>
+                <button class="link" @onclick="LoadServerRootsAsync">refresh list</button>
+            }
+            @if (_fsa)
+            {
+                <button @onclick="OpenBrowserFolderAsync">Open folder…</button>
+            }
+            else
+            {
+                <p class="muted">Opening a browser folder needs Chrome or Edge.</p>
+            }
+            @if (_serverMessage != null) { <p class="muted">@_serverMessage</p> }
+            @if (_pickMessage != null) { <p class="message error">@_pickMessage</p> }
+        </div>
+        @foreach (var w in Service.Workspaces)
+        {
+            <WorkspaceView Workspace="w" Service="Service" />
+        }
+        @if (Service.Workspaces.Count == 0)
+        {
+            <p class="muted">Open a folder to see its configs.</p>
+        }
+    </aside>
+    <main class="main">
+        @if (Service.SelectedWorkspace != null)
+        {
+            <FileDetails Workspace="Service.SelectedWorkspace" File="Service.SelectedFile" />
+        }
+    </main>
+</div>
+
+@code {
+    private List<MspConfig.Stores.RootInfo> _serverRoots = new();
+    private bool _fsa;
+    private string? _serverMessage, _pickMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Service.Changed += OnChanged;
+        await LoadServerRootsAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!first) return;
+        _fsa = await FileSystemAccessStore.IsSupportedAsync(Js);
+        StateHasChanged();
+    }
+
+    private async Task LoadServerRootsAsync()
+    {
+        try
+        {
+            _serverRoots = (await MspConfig.Stores.HttpConfigStore.ListRootsAsync(Http)).ToList();
+            _serverMessage = _serverRoots.Count == 0 ? "The server offers no folders (nothing mounted at /data?)." : null;
+        }
+        catch (Exception)
+        {
+            _serverRoots = new();
+            _serverMessage = null; // no folder service here (static hosting): browser folders only
+        }
+    }
+
+    private bool IsOpen(MspConfig.Stores.RootInfo r) => Service.Workspaces.Any(w => w.Label == "server: " + r.Name);
+
+    private Task OpenServerAsync(MspConfig.Stores.RootInfo r) =>
+        Service.OpenAsync(new MspConfig.Stores.HttpConfigStore(Http, r), "server: " + r.Name);
+
+    private async Task OpenBrowserFolderAsync()
+    {
+        _pickMessage = null;
+        try
+        {
+            var store = await FileSystemAccessStore.PickAsync(Js);
+            if (store != null) await Service.OpenAsync(store, "browser: " + store.Name);
+        }
+        catch (Exception e) { _pickMessage = e.Message; }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Service.Changed -= OnChanged;
+}

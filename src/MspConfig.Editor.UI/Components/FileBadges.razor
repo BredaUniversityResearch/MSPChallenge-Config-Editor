@@ -1,0 +1,57 @@
+@* The kind of a file and its flags, as small labels. *@
+@if (File.Status == ClassifyStatus.Pending)
+{
+    <span class="badge pending" title="Not classified yet">…</span>
+}
+else if (File.Status == ClassifyStatus.Invalid)
+{
+    <span class="badge invalid" title="@File.Message">invalid</span>
+}
+else if (File.Status == ClassifyStatus.TooLarge)
+{
+    <span class="badge other" title="@File.Message">too large</span>
+}
+else
+{
+    <span class="badge @KindClass" title="@KindTip">@KindText</span>
+    @if (File.IsTemplate)
+    {
+        <span class="badge template" title="@(File.HasSidecar ? "Has a .json.scriban file" : "Has //scriban_ fields")">template@(File.HasSidecar ? " + sidecar" : "")</span>
+    }
+}
+@if (Duplicate)
+{
+    <span class="badge warn" title="Another file has the same name; a parent lookup by this name is ambiguous.">duplicate name</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public FileEntry File { get; set; } = null!;
+    [Parameter] public bool Duplicate { get; set; }
+
+    private string KindText => File.Kind switch
+    {
+        ConfigKind.Generic => "generic",
+        ConfigKind.Region => "region",
+        ConfigKind.Complete => "complete",
+        ConfigKind.Legacy => "old format",
+        _ => "other",
+    };
+
+    private string KindClass => File.Kind switch
+    {
+        ConfigKind.Generic => "generic",
+        ConfigKind.Region => "region",
+        ConfigKind.Complete => "complete",
+        ConfigKind.Legacy => "legacy",
+        _ => "other",
+    };
+
+    private string KindTip => File.Kind switch
+    {
+        ConfigKind.Generic => "Generic config: layers without layer_name",
+        ConfigKind.Region => "Region config: needs its generic parent",
+        ConfigKind.Complete => "Complete config, no parent needed",
+        ConfigKind.Legacy => "Old format (CEL/SEL/MEL/REL in datamodel); converted when saved",
+        _ => File.Message,
+    };
+}

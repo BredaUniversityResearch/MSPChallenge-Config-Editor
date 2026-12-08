@@ -1,0 +1,33 @@
+<div class="workspace">
+    <div class="ws-head">
+        <strong>@Workspace.Label</strong>
+        <span class="muted">@Workspace.Store.Capabilities.Description</span>
+        @if (Workspace.Scanning) { <span class="muted">listing…</span> }
+        else if (Workspace.Done < Workspace.Total) { <span class="muted">classifying @Workspace.Done / @Workspace.Total</span> }
+        <button class="link" @onclick="() => Service.Close(Workspace)">close</button>
+    </div>
+    @if (Workspace.Error != null)
+    {
+        <p class="message error">@Workspace.Error</p>
+    }
+    @if (Workspace.Tree != null)
+    {
+        @if (Workspace.Set.Duplicates.Count > 0)
+        {
+            <p class="message warn">Duplicate names: @string.Join(", ", Workspace.Set.Duplicates.Keys). A parent lookup by such a name is ambiguous.</p>
+        }
+        @foreach (var c in Workspace.Tree.Children)
+        {
+            <TreeNodeView Workspace="Workspace" Node="c" Service="Service" />
+        }
+        @if (Workspace.Tree.Children.Count == 0)
+        {
+            <p class="muted">No .json files in this folder.</p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
+    [Parameter, EditorRequired] public WorkspaceService Service { get; set; } = null!;
+}

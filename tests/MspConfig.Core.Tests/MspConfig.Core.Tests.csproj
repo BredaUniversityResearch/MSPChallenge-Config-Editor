@@ -12,5 +12,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/MspConfig.Core/MspConfig.Core.csproj" />
+    <ProjectReference Include="../../src/MspConfig.Stores/MspConfig.Stores.csproj" />
+    <ProjectReference Include="../../src/MspConfig.Server/MspConfig.Server.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 </Project>

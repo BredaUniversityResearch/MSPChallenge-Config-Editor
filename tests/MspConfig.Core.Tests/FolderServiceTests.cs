@@ -1,0 +1,196 @@
+using System.Text;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
+using MspConfig.Core.Documents;
+using MspConfig.Core.Store;
+using MspConfig.Server;
+using MspConfig.Stores;
+using static MspConfig.Core.Tests.T;
+
+namespace MspConfig.Core.Tests;
+
+/// <summary>A temp folder per test, deleted afterwards.</summary>
+public abstract class TempFolderTest : IDisposable
+{
+    protected string Dir { get; } = Path.Combine(Path.GetTempPath(), "mspcfg-" + Guid.NewGuid().ToString("N")[..8]);
+
+    protected TempFolderTest() => Directory.CreateDirectory(Dir);
+
+    protected string Put(string rel, string text, string? dir = null)
+    {
+        var full = Path.Combine(dir ?? Dir, rel);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, text, Utf8);
+        return full;
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(Dir, true); } catch { /* best effort */ }
+        GC.SuppressFinalize(this);
+    }
+}
+
+public class DirectoryConfigStoreTests : TempFolderTest
+{
+    private DirectoryConfigStore Store(bool canWrite = true) => new("t", Dir, canWrite);
+
+    [Fact]
+    public async Task Lists_config_files_recursively_and_skips_hidden_folders()
+    {
+        Put("a.json", "{}"); Put("sub/b.json", "{}"); Put("sub/b.json.scriban", "x"); Put("c.txt", "x");
+        Put(".git/x.json", "{}"); Put("node_modules/y.json", "{}");
+        var list = await Store().ListAsync();
+        Assert.Equal("a.json,sub/b.json,sub/b.json.scriban", string.Join(",", list.Select(f => f.Path)));
+        Assert.True(list.All(f => f.LastModified > 1_600_000_000_000));
+    }
+
+    [Fact]
+    public async Task Reads_and_writes_atomically_with_a_time_check()
+    {
+        Put("a.json", "{\"a\":1}");
+        var s = Store();
+        var t = await s.GetLastModifiedAsync("a.json");
+        Assert.Equal(WriteStatus.Conflict, (await s.WriteAtomicAsync("a.json", Utf8.GetBytes("x"), t - 5000)).Status);
+        Assert.Equal("{\"a\":1}", Utf8.GetString(await s.ReadAsync("a.json")));
+        var ok = await s.WriteAtomicAsync("a.json", Utf8.GetBytes("{\"a\":2}"), t);
+        Assert.True(ok.Ok);
+        Assert.Equal("{\"a\":2}", File.ReadAllText(Path.Combine(Dir, "a.json")));
+        Assert.Empty(Directory.GetFiles(Dir, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task Create_makes_folders_and_refuses_existing_files()
+    {
+        var s = Store();
+        Assert.True((await s.CreateAsync("new/dir/x.json", Utf8.GetBytes("{}"))).Ok);
+        Assert.Equal(WriteStatus.Exists, (await s.CreateAsync("new/dir/x.json", Utf8.GetBytes("{}"))).Status);
+    }
+
+    [Fact]
+    public async Task Read_only_folder_refuses_writes()
+    {
+        Put("a.json", "{}");
+        Assert.Equal(WriteStatus.Failed, (await Store(false).WriteAtomicAsync("a.json", new byte[1], null)).Status);
+        Assert.Equal(WriteStatus.Failed, (await Store(false).CreateAsync("b.json", new byte[1])).Status);
+    }
+
+    [Theory]
+    [InlineData("../outside.json")]
+    [InlineData("sub/../../outside.json")]
+    [InlineData("/etc/passwd.json")]
+    [InlineData("a.txt")]
+    public async Task Paths_outside_the_root_or_of_other_types_are_refused(string path)
+    {
+        Put("a.txt", "x");
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Store().ReadAsync(path));
+        Assert.Equal(WriteStatus.Failed, (await Store().WriteAtomicAsync(path, new byte[1], null)).Status);
+    }
+
+    [Fact]
+    public async Task Links_are_not_listed_or_followed()
+    {
+        var outside = Path.Combine(Path.GetTempPath(), "mspcfg-out-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(outside);
+        try
+        {
+            Put("secret.json", "{}", outside);
+            try { Directory.CreateSymbolicLink(Path.Combine(Dir, "link"), outside); }
+            catch { return; } // no permission to create links here (Windows without developer mode)
+            Assert.Empty(await Store().ListAsync());
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Store().ReadAsync("link/secret.json"));
+        }
+        finally { Directory.Delete(outside, true); }
+    }
+}
+
+public class FolderServiceTests : TempFolderTest, IAsyncLifetime
+{
+    private WebApplication _app = null!;
+    private HttpClient _http = null!;
+
+    private string Parent => Path.Combine(Dir, "parent");
+
+    public async Task InitializeAsync()
+    {
+        Put("one/gen.json", Generic, Parent);
+        Put("one/regions/r.json", Region, Parent);
+        Put("two/full.json", """{"metadata":{},"datamodel":{"meta":[],"simulation_settings":{}}}""", Parent);
+        Put("extra/x.json", "{}", Dir);
+        _app = ServerApp.Create(Array.Empty<string>(), b =>
+        {
+            b.WebHost.UseUrls("http://127.0.0.1:0");
+            b.Configuration["MSP_PARENT_DIR"] = Parent;
+            b.Configuration["MSP_ROOTS"] = "extra=" + Path.Combine(Dir, "extra");
+            b.Logging.ClearProviders();
+        });
+        await _app.StartAsync();
+        _http = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
+    }
+
+    public async Task DisposeAsync()
+    {
+        _http.Dispose();
+        await _app.StopAsync();
+        await _app.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Roots_come_from_MSP_ROOTS_and_every_sub_folder_of_the_parent()
+    {
+        var roots = await HttpConfigStore.ListRootsAsync(_http);
+        Assert.Equal("extra,one,two", string.Join(",", roots.Select(r => r.Id)));
+    }
+
+    [Fact]
+    public async Task A_folder_added_under_the_parent_shows_up_without_a_restart()
+    {
+        Directory.CreateDirectory(Path.Combine(Parent, "three"));
+        Assert.Contains("three", (await HttpConfigStore.ListRootsAsync(_http)).Select(r => r.Id));
+    }
+
+    private async Task<HttpConfigStore> Root(string id) =>
+        new(_http, (await HttpConfigStore.ListRootsAsync(_http)).First(r => r.Id == id));
+
+    [Fact]
+    public async Task ConfigSet_works_over_http_like_over_a_folder()
+    {
+        var set = new ConfigSet(await Root("one"));
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        Assert.Equal("gen.json,regions/r.json", string.Join(",", set.Entries.Select(e => e.Path)));
+        Assert.Equal(MspConfig.Core.Merge.ConfigKind.Generic, set.Find("gen.json")!.Kind);
+        Assert.Equal("r", set.UsedBy("gen").Single().Name);
+    }
+
+    [Fact]
+    public async Task Write_over_http_checks_the_time_and_refuses_stale_writes()
+    {
+        var s = await Root("two");
+        var t = await s.GetLastModifiedAsync("full.json");
+        var stale = await s.WriteAtomicAsync("full.json", Utf8.GetBytes("{}"), t - 5000);
+        Assert.Equal(WriteStatus.Conflict, stale.Status);
+        var ok = await s.WriteAtomicAsync("full.json", Utf8.GetBytes("{\"x\":1}"), t);
+        Assert.True(ok.Ok);
+        Assert.Equal("{\"x\":1}", File.ReadAllText(Path.Combine(Parent, "two", "full.json")));
+        Assert.Equal(WriteStatus.Exists, (await s.CreateAsync("full.json", new byte[0])).Status);
+        Assert.True((await s.CreateAsync("sub/new.json", Utf8.GetBytes("{}"))).Ok);
+    }
+
+    [Fact]
+    public async Task Bad_paths_and_unknown_roots_are_refused()
+    {
+        var s = await Root("one");
+        await Assert.ThrowsAnyAsync<Exception>(() => s.ReadAsync("../two/full.json"));
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await _http.GetAsync("api/roots/nope/files")).StatusCode);
+        Assert.Equal(WriteStatus.Failed, (await s.WriteAtomicAsync("../x.json", new byte[1], null)).Status);
+    }
+
+    [Fact]
+    public async Task Missing_file_is_a_FileNotFoundException()
+    {
+        var s = await Root("one");
+        await Assert.ThrowsAsync<FileNotFoundException>(() => s.ReadAsync("nope.json"));
+    }
+}

@@ -1,0 +1,70 @@
+using Microsoft.AspNetCore.StaticFiles;
+using MspConfig.Core.Store;
+using MspConfig.Stores;
+
+namespace MspConfig.Server;
+
+public static class ServerApp
+{
+    public static WebApplication Create(string[] args, Action<WebApplicationBuilder>? configure = null)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        builder.Services.ConfigureHttpJsonOptions(o =>
+        {
+            o.SerializerOptions.PropertyNamingPolicy = ApiJson.Options.PropertyNamingPolicy;
+            foreach (var c in ApiJson.Options.Converters) o.SerializerOptions.Converters.Add(c);
+        });
+        builder.Services.AddSingleton<RootRegistry>();
+        builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024 * 1024);
+        configure?.Invoke(builder);
+        var app = builder.Build();
+
+        var api = app.MapGroup("/api");
+        api.MapGet("/roots", (RootRegistry r) => r.List().Select(x => x.Info));
+
+        var root = api.MapGroup("/roots/{id}");
+        root.MapGet("/files", async (string id, RootRegistry r, CancellationToken ct) =>
+            r.Open(id) is { } o ? Results.Json(await o.Store.ListAsync(ct), ApiJson.Options) : Results.NotFound());
+
+        root.MapGet("/file", async (string id, string path, RootRegistry r, CancellationToken ct) =>
+            await Guard(r, id, async s => Results.File(await s.ReadAsync(path, ct), "application/octet-stream")));
+
+        root.MapGet("/mtime", async (string id, string path, RootRegistry r, CancellationToken ct) =>
+            await Guard(r, id, async s => Results.Json(await s.GetLastModifiedAsync(path, ct), ApiJson.Options)));
+
+        root.MapPut("/file", async (string id, string path, long? expected, HttpRequest req, RootRegistry r, CancellationToken ct) =>
+            await Guard(r, id, async s => Answer(await s.WriteAtomicAsync(path, await Body(req, ct), expected, ct))));
+
+        root.MapPost("/file", async (string id, string path, HttpRequest req, RootRegistry r, CancellationToken ct) =>
+            await Guard(r, id, async s => Answer(await s.CreateAsync(path, await Body(req, ct), ct))));
+
+        // The Blazor client (published output copied into wwwroot): any file type, index.html for unknown routes.
+        app.UseDefaultFiles();
+        app.UseStaticFiles(new StaticFileOptions { ServeUnknownFileTypes = true });
+        app.MapFallbackToFile("index.html");
+        return app;
+    }
+
+    private static async Task<byte[]> Body(HttpRequest req, CancellationToken ct)
+    {
+        using var ms = new MemoryStream();
+        await req.Body.CopyToAsync(ms, ct);
+        return ms.ToArray();
+    }
+
+    private static IResult Answer(WriteResult r) => Results.Json(r, ApiJson.Options, statusCode: r.Status switch
+    {
+        WriteStatus.Ok => 200,
+        WriteStatus.Conflict or WriteStatus.Exists => 409,
+        WriteStatus.NotFound => 404,
+        _ => 400,
+    });
+
+    private static async Task<IResult> Guard(RootRegistry r, string id, Func<IConfigStore, Task<IResult>> action)
+    {
+        if (r.Open(id) is not { } o) return Results.NotFound();
+        try { return await action(o.Store); }
+        catch (FileNotFoundException) { return Results.NotFound(); }
+        catch (UnauthorizedAccessException e) { return Results.Json(new WriteResult(WriteStatus.Failed, 0, e.Message), ApiJson.Options, statusCode: 400); }
+    }
+}

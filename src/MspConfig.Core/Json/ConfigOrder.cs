@@ -72,6 +72,8 @@ public static class ConfigOrder
             {
                 var keys = o.Keys.ToList();
                 keys.Sort(CompareKeys);
+                // the top level starts with the header of the file
+                if (path == "" && keys.Remove("metadata")) keys.Insert(0, "metadata");
                 var r = new JObject();
                 foreach (var k in keys) r.Set(k, Value(o.Get(k)!, path == "" ? k : path + "." + k));
                 return r;

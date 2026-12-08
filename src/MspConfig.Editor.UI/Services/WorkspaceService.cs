@@ -1,0 +1,99 @@
+using MspConfig.Core.Documents;
+using MspConfig.Core.Store;
+
+namespace MspConfig.Editor.UI.Services;
+
+/// <summary>One open root: its store, the scanned set and the state of the background classification.</summary>
+public sealed class Workspace(IConfigStore store, string label)
+{
+    public IConfigStore Store { get; } = store;
+    public ConfigSet Set { get; } = new(store);
+    public string Label { get; } = label;
+    public TreeNode? Tree { get; internal set; }
+    public bool Scanning { get; internal set; } = true;
+    public int Done { get; internal set; }
+    public int Total { get; internal set; }
+    public string? Error { get; internal set; }
+    internal CancellationTokenSource Cancel { get; } = new();
+}
+
+/// <summary>The open roots, the selection, and the scan: list first, classify in the background without blocking.</summary>
+public sealed class WorkspaceService
+{
+    private readonly List<Workspace> _all = new();
+    private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
+
+    public IReadOnlyList<Workspace> Workspaces => _all;
+    public Workspace? SelectedWorkspace { get; private set; }
+    public FileEntry? SelectedFile { get; private set; }
+    public event Action? Changed;
+
+    public bool IsExpanded(Workspace w, string folderPath) => !_collapsed.Contains(w.Label + "\n" + folderPath);
+
+    public void Toggle(Workspace w, string folderPath)
+    {
+        var key = w.Label + "\n" + folderPath;
+        if (!_collapsed.Remove(key)) _collapsed.Add(key);
+        Changed?.Invoke();
+    }
+
+    public void Select(Workspace w, FileEntry? file)
+    {
+        SelectedWorkspace = w;
+        SelectedFile = file;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Opens a root. Returns when the listing is shown; classification continues in the background.</summary>
+    public async Task OpenAsync(IConfigStore store, string? label = null)
+    {
+        var w = new Workspace(store, label ?? store.Name);
+        _all.Add(w);
+        Changed?.Invoke();
+        try
+        {
+            await w.Set.ScanAsync(w.Cancel.Token);
+            w.Tree = ConfigTree.Build(w.Set);
+            w.Total = w.Set.PendingCount;
+            w.Scanning = false;
+            Changed?.Invoke();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            w.Error = e.Message;
+            w.Scanning = false;
+            Changed?.Invoke();
+            return;
+        }
+        _ = ClassifyInBackgroundAsync(w);
+    }
+
+    private async Task ClassifyInBackgroundAsync(Workspace w)
+    {
+        try
+        {
+            foreach (var e in w.Set.Entries.Where(e => e.Status == ClassifyStatus.Pending).ToList())
+            {
+                w.Cancel.Token.ThrowIfCancellationRequested();
+                await w.Set.ClassifyAsync(e, w.Cancel.Token);
+                w.Done++;
+                if (w.Done % 10 == 0 || w.Done == w.Total)
+                {
+                    Changed?.Invoke();
+                    await Task.Delay(1); // let the browser paint between batches
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { w.Error = e.Message; }
+        Changed?.Invoke();
+    }
+
+    public void Close(Workspace w)
+    {
+        w.Cancel.Cancel();
+        _all.Remove(w);
+        if (SelectedWorkspace == w) { SelectedWorkspace = null; SelectedFile = null; }
+        Changed?.Invoke();
+    }
+}

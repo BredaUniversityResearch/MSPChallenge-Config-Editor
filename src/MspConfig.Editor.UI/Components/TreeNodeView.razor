@@ -1,0 +1,30 @@
+@if (Node.IsFolder)
+{
+    var open = Service.IsExpanded(Workspace, Node.Path);
+    <div class="tree-row folder" @onclick="() => Service.Toggle(Workspace, Node.Path)">
+        <span class="twisty">@(open ? "▾" : "▸")</span> @Node.Name
+    </div>
+    @if (open)
+    {
+        <div class="tree-children">
+            @foreach (var c in Node.Children)
+            {
+                <TreeNodeView Workspace="Workspace" Node="c" Service="Service" />
+            }
+        </div>
+    }
+}
+else
+{
+    <div class="tree-row file @(Service.SelectedFile == Node.File ? "selected" : "") @(Node.File!.Kind == ConfigKind.Other && Node.File.Status == ClassifyStatus.Done ? "dim" : "")"
+         @onclick="() => Service.Select(Workspace, Node.File)">
+        <span class="name">@Node.Name</span>
+        <FileBadges File="Node.File!" Duplicate="Workspace.Set.IsDuplicate(Node.File!)" />
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
+    [Parameter, EditorRequired] public TreeNode Node { get; set; } = null!;
+    [Parameter, EditorRequired] public WorkspaceService Service { get; set; } = null!;
+}

@@ -114,4 +114,13 @@ public class ConfigOrderTests
             "{\"datamodel\":{\"meta\":[{\"msp_config_generic_name\":\"g\",\"layer_name\":\"n\",\"layer_tags\":[],\"zzz\":1}]},\"x\":{\"a\":2,\"b\":1},\"y\":0.4,\"z\":1}",
             JsonWriter.Compact(ordered));
     }
+
+    [Fact]
+    public void Metadata_is_the_first_key_of_the_top_level_only()
+    {
+        var o = ConfigOrder.Config(P("{\"zzz\":1,\"datamodel\":{\"metadata\":2,\"a\":3},\"metadata\":{\"b\":1,\"a\":2}}"));
+        Assert.Equal("metadata,datamodel,zzz", string.Join(",", o.Keys));
+        Assert.Equal("a,metadata", string.Join(",", o.GetObject("datamodel")!.Keys));
+        Assert.Equal("a,b", string.Join(",", o.GetObject("metadata")!.Keys));
+    }
 }
