@@ -138,4 +138,4 @@ mkdir -p "$REPO/tests"
 cp "$WORK/golden.zip" "$OUT"
 rm -rf "$REPO/tests/golden"   # the test runner extracts the new zip on its next run
 echo "Written: $OUT ($(du -h "$OUT" | cut -f1)), tools $TOOLS_VERSION"
-echo "Check:   cd tests/MspConfig.Core.Tests && dotnet run -- golden"
+echo "Check:   dotnet test --filter Golden"
