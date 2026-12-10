@@ -9,7 +9,6 @@
                     <span class="cap">@o.RegionName</span>
                     @if (o.IsNull) { <span class="val null">NULL</span> }
                     else { <span class="val @ValueClass(o.Value)">@ViewTree.Summary(o.Value)</span> }
-                    <span class="quiet">generic: @ViewTree.Summary(o.GenericValue)</span>
                 </div>
             }
         }

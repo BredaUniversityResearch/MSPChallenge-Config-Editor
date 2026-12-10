@@ -61,7 +61,7 @@ The price is that the C# merge must be right, which is what the golden tests are
    preserve and edit those fields, regenerate the sidecar on save, and guarantee they cannot reach a region/generic file.
 
 **Milestones** (section 13): M1 core with golden tests (including the Scriban generator), M2 folder store and tree,
-M3 read-only column view with labels, M4 editing and saving (region, generic, template sidecar), M5 new region and add
+M3 read-only column view with labels, M4 editing and saving (region, generic, template and its Scriban file, D19), M5 new region and add
 layer, M6 non-Chromium fallback.
 
 ---
@@ -290,9 +290,9 @@ but not classified, with a message.
 | `Complete` | has layers, not generic, not stripped, `simulation_settings` present or none of `CEL/REL/SEL/MEL` directly in `datamodel`. Opens as a document with an empty pool (no parent: every value is `region`, the chips are hidden). |
 | `Legacy` | not stripped and at least one of `CEL/REL/SEL/MEL` directly in `datamodel`. Opens like `Complete` after `ShapeConverter` (copilot task section 5) has converted it in memory; a non-blocking banner says "This config was in the old format. It is converted to the current format when you save it." |
 
-Two flags are computed next to the kind, on `Complete` and `Legacy` files: `HasScribanFields` (any key starting with
-`//scriban_` anywhere, found during the same parse) and `HasSidecar` (a file `<name>.json.scriban` in the same folder).
-Either one makes the file a **template config** (section 8A). A template config is never a parent and never a region.
+One flag is computed next to the kind, on `Complete` and `Legacy` files: `HasScribanFields` (any key starting with
+`//scriban_` anywhere, found during the same parse). It makes the file a **template config** (section 8A). A template
+config is never a parent and never a region. A `<name>.json.scriban` file next to it is not looked at (D19).
 
 An ambiguous case, a generic config that also has `metadata.parent` (a child generic), is `Generic` with a parent.
 
@@ -545,13 +545,14 @@ them one after the other, generic first, so that a region is never written again
 3. Regions only: prune overrides that equal the pool (section 7A) and list what was removed.
 4. Update `metadata`: `date_modified`, `data_model_hash`, `errors`, `editor_version`; keep `config_version` and
    `metadata.parent` (section 8.3).
-5. Template configs only: generate the sidecar text **in memory** (a generator error stops the save before anything is
-   written).
+5. Template configs only: generate the Scriban file text **in memory** (a generator error stops the save before
+   anything is written).
 6. Serialise with the writer (section 4). Write through `IConfigStore.WriteAtomicAsync`.
 7. Re-read the written file with the Core reader, and compare it with the document in memory. If different, report
    a **save verification failed** error. (Cheap, and it catches writer bugs on real data.)
-8. Template configs only: write the sidecar (after the JSON). If that write fails, the JSON stays saved, the editor
-   marks the template "sidecar out of date" and says so.
+8. Template configs only: write the Scriban file `<name>.json.scriban` (after the JSON) and tell the user: "Scriban
+   file has been created: <path>. Feed it with an export from Ecopath's MSP Tools." If that write fails, the JSON stays
+   saved and the message says the Scriban file was not written.
 9. Mark clean; remember the new `LastModified` values.
 
 `createWritable()` writes to a swap file and replaces the target on `close()`, so a failed write leaves the original.
@@ -617,7 +618,6 @@ from what each problem does to the final config and to the server; please correc
 | warning | `era_planning_realtime` below 9 | Unity's registered warning |
 | warning | duplicate Scriban for-loop element names (Unity registers this constraint) | the template would have clashing variables |
 | warning | Scriban include file named but not found next to the config; a for-loop list with more than one item (8A.4) | the template may not process |
-| warning | sidecar missing, out of date, or present without any for-loop (8A.5) | the template and its sidecar disagree |
 | info | an override that equals the generic ("will be removed on save"); a `null` where the pool has nothing | cosmetic, the save fixes it |
 
 Why "required fields missing" is a warning and not an error: a new region can not be saved at all until every
@@ -662,10 +662,10 @@ So the split format and the template workflow stay independent, and the editor's
 
 ### 8A.2 Which documents are templates
 
-By **content**, like everything else: a `Complete` or `Legacy` file with a `//scriban_*` key anywhere, or with a
-`<name>.json.scriban` next to it (section 5.1 flags). A brand-new template has neither yet; **New template** (menu) creates a
-complete config and marks it as a template for the session, and the first save that has at least one for-loop writes the
-sidecar. Unity does the same: when no for-loop is defined, no sidecar is written (`replacements.Count == 0`).
+By **content**, like everything else: a `Complete` or `Legacy` file with a `//scriban_*` key anywhere (section 5.1
+flag). The `.json.scriban` file next to it plays no part (D19). A brand-new template has no such key yet; **New template**
+(menu) creates a complete config and marks it as a template for the session, and the first save that has at least one
+for-loop writes the Scriban file. Unity does the same: when no for-loop is defined, no sidecar is written (`replacements.Count == 0`).
 
 A template shows a badge **Template (not for release)** in the tree and the title bar. Tree entries of a folder
 that contains templates next to configs the tools read get the hint: "keep templates outside the folder the config
@@ -743,10 +743,8 @@ port may later choose to fix them on purpose, with a test:
 - **Save of a template** (section 8.1 steps 5 and 8): generate in memory, write the JSON, write `<name>.json.scriban`
   next to it. The include file is read through the same folder store; in the single-file mode the folder is asked for once
   (same flow as 5.3), and without it generation is disabled and the template says so.
-- **Open of a template**: generate in memory and compare with the sidecar on disk. Badge: *sidecar up to date*, *differs*
-  (show a diff), *missing*, or (sidecar present, no for-loops left) *sidecar without loops* with a button to remove it.
-  A legacy file that was converted will differ from its sidecar in the shape part until it is saved once: expected,
-  and the banner says why.
+- **Open of a template**: nothing is checked against the Scriban file on disk; the tree badge says *template*, no more
+  (D19). The file is rewritten on every save.
 - **The generated text is also an Issue source**: the warnings of the table above, plus Unity's duplicate element-name
   check across the whole file.
 - **Placeholders** such as `mel_{{lpe.Name | string.replace ' ' '_' }}` are ordinary strings. Fields that Unity types as
@@ -991,9 +989,9 @@ they are not phase 1.
 | | Deliverable | Done when |
 |---|---|---|
 | **M1 Core** | `Json` (both writers), `Parents`, `Merge` with provenance (region mode and generic mode), `FinalConfigWriter`, `ShapeConverter`, `ScribanTemplateGenerator`; xUnit | All ported PHP unit cases pass. The Scriban sample pair passes. When the golden files exist: L1 passes on all six, R1 passes on all generated files. |
-| **M2 Folder store and tree** | `IConfigStore` + File System Access implementation; `ConfigSet`; the tree with classification (including template badge, sidecar flag), duplicate-name warning, "used by" view for generics; open file then folder | Open a folder of about 340 files without blocking the UI; a split folder shows regions, generics, other and invalid files with reasons; a legacy file and a template are listed and openable. |
+| **M2 Folder store and tree** | `IConfigStore` + File System Access implementation; `ConfigSet`; the tree with classification (including the template badge), duplicate-name warning, "used by" view for generics; open file then folder | Open a folder of about 340 files without blocking the UI; a split folder shows regions, generics, other and invalid files with reasons; a legacy file and a template are listed and openable. |
 | **M3 Column view, read-only** | Columns, editors in read-only mode, chips, generic value next to overridden, Issues tab (merge issues + parent problems), Scriban groups in the catalog | Any region of the golden set shows labels that agree with an independent computation of "region key in pool?" for every leaf. `NS_Basic.json` opens with its Scriban groups. |
-| **M4 Editing and saving** | Commands, undo, Set/Reset/None, list copy-on-write, `layer_info_properties` override, **generic editing with impact check, pruning on save of a region**, save with verification and the severity rules, sidecar write for templates, external-change check | Scenarios 2 to 7 and 14 pass; editing a generic relabels an open region and the region save removes the overrides that became equal; a template saves its sidecar byte-identical to the sample; open/edit/save on a real folder works in Chrome and Edge on Windows. |
+| **M4 Editing and saving** | Commands, undo, Set/Reset/None, list copy-on-write, `layer_info_properties` override, **generic editing with impact check, pruning on save of a region**, save with verification and the severity rules, Scriban file write for templates plus the message "Scriban file has been created: <path>. Feed it with an export from Ecopath's MSP Tools." (D19), external-change check | Scenarios 2 to 7 and 14 pass; editing a generic relabels an open region and the region save removes the overrides that became equal; a template saves its sidecar byte-identical to the sample; open/edit/save on a real folder works in Chrome and Edge on Windows. |
 | **M5 New region and add layer** | New region dialog, template slots, *add layer*, region-only layer, remove, reorder; *New template* | A new region built only through the UI merges (PHP `merge`) without errors once required fields are filled. |
 | **M6 Fallback** | Non-Chromium warning, `webkitdirectory` read-only, zip download (JSON and sidecar) | Opens and zips in Firefox. |
 
@@ -1028,6 +1026,7 @@ across regions), the full diff of the impact check, the API, the desktop host.
 | **D14** | The sidecar is written only for templates that have at least one for-loop (as Unity). | **Confirmed.** |
 | **D15** | The Scriban quirks (8A.4 table) are inherited by the port so that the output stays identical; the first-key marker and multi-item-list cases only warn. | **Decided: inherit.** Fix any one later with its own test. |
 | **D16** | Where do templates live relative to the folder the editor opens: `MSPChallenge-Private/Scriban templates/` is opened as its own folder, separate from `ConfigFiles`. The editor only needs the include file next to the template. | **Confirmed.** |
+| **D19** | Templates are recognised by `//scriban_*` fields only; the tree badge says *template*; the `.json.scriban` file is not looked at and never checked on open (no sidecar flag, no sidecar issues). | **Decided (10 December).** On save the file is written and the user is told where it is and that it feeds on an export from Ecopath's MSP Tools. (D18, the folder service, is in `docs/m2-folder-store.md`.) |
 | **D17** | Does EwE or `common_func.json.scriban` depend on the legacy shape of the template? | **Decided:** assumed not (EwE only processes the `.json.scriban`). The editor saves templates in the new shape (`MEL`/`SEL` moved inside `simulation_settings`); a legacy template is converted on save. `common_func.json.scriban` to be supplied later; until then the legacy shape is not kept. No "save legacy" switch. |
 
 ---
