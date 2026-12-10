@@ -1,0 +1,163 @@
+using MspConfig.Core.Documents;
+using MspConfig.Core.Json;
+using MspConfig.Core.Merge;
+using MspConfig.Core.Store;
+using MspConfig.Stores;
+using Xunit.Abstractions;
+using static MspConfig.Core.Tests.T;
+
+namespace MspConfig.Core.Tests;
+
+public class OpenedConfigTests
+{
+    private static async Task<(ConfigSet, OpenedConfig)> Open(MemoryConfigStore store, string path)
+    {
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        return (set, await ConfigOpener.OpenAsync(set, set.Find(path)!));
+    }
+
+    [Fact]
+    public async Task Region_opens_with_labels_and_the_chain()
+    {
+        var (_, o) = await Open(new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", Region), "r.json");
+        Assert.True(o.ShowLabels);
+        Assert.Equal("gen", string.Join(",", o.Chain));
+        Assert.Equal(Origin.Overridden, o.View!.Find("datamodel")!.Find("meta")!.Children![0].Find("layer_short")!.Origin);
+        Assert.Equal(0, o.Count(IssueSeverity.Error));
+    }
+
+    [Fact]
+    public async Task Missing_parent_is_an_error_and_the_document_is_still_shown()
+    {
+        var (_, o) = await Open(new MemoryConfigStore().Add("r.json", Region), "r.json");
+        Assert.False(o.ShowLabels);
+        Assert.NotNull(o.View);
+        Assert.Contains(o.Issues, i => i.Severity == IssueSeverity.Error && i.Code == "parent_missing");
+    }
+
+    [Fact]
+    public async Task Unresolved_reference_is_a_warning()
+    {
+        var region = """{"metadata":{"parent":"gen"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_name":"A_r"}],"restrictions":{"q":[{"startlayer":"A|1","endlayer":"Nope"}]}}}""";
+        var (_, o) = await Open(new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", region), "r.json");
+        Assert.True(o.Issues.Any(i => i.Severity == IssueSeverity.Warning && i.Code == "unresolved_reference" && i.Message.Contains("Nope")), string.Join(" | ", o.Issues.Select(i => i.Code + ":" + i.Message)) + " kind=" + o.Kind + " labels=" + o.ShowLabels);
+    }
+
+    [Fact]
+    public async Task Override_equal_to_the_generic_is_info_with_a_path()
+    {
+        var region = """{"metadata":{"parent":"gen"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_name":"A_r","layer_geotype":"polygon"}]}}""";
+        var (_, o) = await Open(new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", region), "r.json");
+        Assert.True(o.Issues.Any(i => i.Code == "same_as_generic" && i.Path == "datamodel/meta/0/layer_geotype"), string.Join(" | ", o.Issues.Select(i => i.Code + ":" + i.Path)) + " kind=" + o.Kind);
+    }
+
+    [Fact]
+    public async Task Legacy_config_is_converted_in_memory_and_says_so()
+    {
+        var (_, o) = await Open(new MemoryConfigStore().Add("old.json", """{"metadata":{},"datamodel":{"meta":[{"layer_name":"x"}],"CEL":{"a":1}}}"""), "old.json");
+        Assert.True(o.ConvertedFromLegacy);
+        Assert.False(o.ShowLabels);
+        Assert.NotNull(o.Final.GetObject("datamodel")!.Get("simulation_settings"));
+        Assert.Contains(o.Issues, i => i.Code == "legacy_shape");
+    }
+
+    [Fact]
+    public async Task Template_without_sidecar_warns_and_with_sidecar_does_not()
+    {
+        const string tpl = """{"metadata":{},"datamodel":{"meta":[{"layer_name":"x"}],"l":[{"k":1,"//scriban_for_loop_array_name":"A","//scriban_for_loop_element_name":"a"}],"simulation_settings":{}}}""";
+        var (_, a) = await Open(new MemoryConfigStore().Add("t.json", tpl), "t.json");
+        Assert.Contains(a.Issues, i => i.Code == "sidecar_missing");
+        var (_, b) = await Open(new MemoryConfigStore().Add("t.json", tpl).Add("t.json.scriban", "x"), "t.json");
+        Assert.DoesNotContain(b.Issues, i => i.Code == "sidecar_missing");
+    }
+
+    [Fact]
+    public void Rows_open_one_level_of_a_value_and_keep_its_label()
+    {
+        var n = new ViewNode { Key = "x", Origin = Origin.Overridden, Value = P("{\"a\":1,\"b\":[1,2]}") };
+        var rows = ViewTree.Rows(n);
+        Assert.Equal("a,b", string.Join(",", rows.Select(r => r.Key)));
+        Assert.All(rows, r => Assert.Equal(Origin.Overridden, r.Origin));
+        Assert.Equal("2 items", ViewTree.Summary(rows[1].Value));
+        Assert.True(ViewTree.CanOpen(rows[1]));
+        Assert.False(ViewTree.CanOpen(rows[0]));
+    }
+
+    [Fact]
+    public void Caption_uses_the_name_of_an_object()
+    {
+        var n = new ViewNode { Key = "3", Value = P("{\"layer_name\":\"Wind\"}") };
+        Assert.Equal("3  Wind", ViewTree.Caption(n));
+        Assert.Equal("7", ViewTree.Caption(new ViewNode { Key = "7", Value = new JNumber("1") }));
+    }
+
+    [Fact]
+    public async Task Sample_template_NS_Basic_opens_and_its_scriban_fields_are_found()
+    {
+        var dir = Repo.FindUp("data/scriban")!;
+        var store = new MemoryConfigStore()
+            .Add("NS_Basic.json", File.ReadAllText(Path.Combine(dir, "NS_Basic.json"), Utf8))
+            .Add("NS_Basic.json.scriban", File.ReadAllText(Path.Combine(dir, "NS_Basic.json.scriban"), Utf8));
+        var (set, o) = await Open(store, "NS_Basic.json");
+        Assert.True(set.Find("NS_Basic.json")!.IsTemplate);
+        Assert.NotNull(o.View);
+        Assert.True(ConfigSet.HasScribanKey(o.Document));
+        Assert.DoesNotContain(o.Issues, i => i.Severity == IssueSeverity.Error);
+    }
+}
+
+/// <summary>The labels of every golden region agree with an independent "is the key in the region / in the pool" check.</summary>
+public class LabelGoldenTests(ITestOutputHelper output)
+{
+    private static readonly string[] AlwaysRegion =
+        { "layer_name", "layer_download_from_geoserver", "layer_raster_minimum_value_cutoff", "layer_property_as_type" };
+
+    public static IEnumerable<object[]> Regions() =>
+        GoldenTests.SplitFiles().Where(r => !((string)r[0]).StartsWith("<") && !Path.GetFileName((string)r[0]).StartsWith("generic"));
+
+    [Theory, MemberData(nameof(Regions))]
+    public async Task Layer_labels_follow_region_and_pool(string rel)
+    {
+        var split = Path.Combine(Repo.Golden(), "split");
+        var set = new ConfigSet(new DirectoryConfigStore("g", split));
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var entry = set.Find(rel)!;
+        if (entry.Kind != ConfigKind.Region) return;
+
+        var o = await ConfigOpener.OpenAsync(set, entry);
+        Assert.True(o.ShowLabels);
+        Assert.Equal(0, o.Count(IssueSeverity.Error));
+
+        var (doc, source) = await set.LoadWithParentsAsync(rel);
+        var pool = ParentChain.PoolOf(source, doc);
+        var poolLayers = pool.GetObject("datamodel")!.GetArray("meta")!.Items.OfType<JObject>()
+            .ToDictionary(l => l.GetString("msp_config_generic_name") ?? "");
+        var regionLayers = doc.GetObject("datamodel")!.GetArray("meta")!.Items.OfType<JObject>().ToList();
+        var viewLayers = o.View!.Find("datamodel")!.Find("meta")!.Children!;
+        Assert.Equal(regionLayers.Count, viewLayers.Count);
+
+        var checkedLeaves = 0;
+        for (var i = 0; i < regionLayers.Count; i++)
+        {
+            var r = regionLayers[i];
+            if (r.GetString("msp_config_generic_name") is not { } gname || !poolLayers.TryGetValue(gname, out var g)) continue;
+            foreach (var child in viewLayers[i].Children!)
+            {
+                if (AlwaysRegion.Contains(child.Key) || child.Key == "layer_info_properties" || child.Key == "msp_config_generic_name") continue;
+                var inRegion = r.Has(child.Key);
+                var inPool = g.Has(child.Key);
+                var expected = !inRegion ? (inPool ? Origin.Generic : Origin.Region)
+                    : r.Get(child.Key) is JNull ? Origin.None
+                    : inPool ? Origin.Overridden : Origin.Region;
+                if (child.Children != null) continue; // a container of an object that exists on both sides
+                Assert.True(child.Origin == expected, $"{rel} layer {i} {child.Key}: {child.Origin}, expected {expected}");
+                checkedLeaves++;
+            }
+        }
+        output.WriteLine($"{rel}: {checkedLeaves} layer fields checked, {o.Issues.Count} issues");
+        Assert.True(checkedLeaves > 0);
+    }
+}

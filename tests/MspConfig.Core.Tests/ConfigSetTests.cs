@@ -38,7 +38,7 @@ public class ConfigSetTests
     {
         var set = await Scanned();
         Assert.Equal(8, set.Entries.Count);
-        Assert.False(set.Entries.Any(e => e.Path.EndsWith(".scriban")));
+        Assert.DoesNotContain(set.Entries, e => e.Path.EndsWith(".scriban"));
         Assert.True(set.Find("tpl.json")!.HasSidecar);
     }
 

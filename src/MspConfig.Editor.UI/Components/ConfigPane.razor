@@ -1,0 +1,75 @@
+@implements IDisposable
+@inject WorkspaceService Service
+
+@if (Service.SelectedWorkspace == null) { return; }
+@{
+    var ws = Service.SelectedWorkspace;
+    var file = Service.SelectedFile;
+    var cur = Service.Current;
+}
+<div class="pane">
+    @if (file != null)
+    {
+        <div class="pane-head">
+            <strong>@file.Name</strong> <FileBadges File="file" Duplicate="ws.Set.IsDuplicate(file)" />
+            @if (cur is { ShowLabels: true } && cur.Chain.Count > 0) { <span class="muted">generic: @string.Join(" → ", cur.Chain)</span> }
+            <span class="tabs">
+                <button class="tab @(_tab == "overview" ? "on" : "")" @onclick='() => _tab = "overview"'>Overview</button>
+                @if (cur != null || Service.Opening)
+                {
+                    <button class="tab @(_tab == "columns" ? "on" : "")" @onclick='() => _tab = "columns"'>Columns</button>
+                    <button class="tab @(_tab == "issues" ? "on" : "")" @onclick='() => _tab = "issues"'>
+                        Issues @if (cur != null && cur.Issues.Count > 0) { <span class="count @(cur.Count(IssueSeverity.Error) > 0 ? "err" : "")">@cur.Issues.Count</span> }
+                    </button>
+                }
+            </span>
+        </div>
+    }
+    @if (Service.Opening)
+    {
+        <p class="muted">Opening…</p>
+    }
+    else if (_tab == "overview" || cur == null)
+    {
+        <FileDetails Workspace="ws" File="file" />
+    }
+    else if (_tab == "columns" && Service.Columns is { } cols)
+    {
+        @if (cols.Columns.Count == 0) { <p class="muted">Nothing to show; see Issues.</p> }
+        <div class="columns">
+            @for (var c = 0; c < cols.Columns.Count; c++)
+            {
+                var index = c;
+                <ColumnList Column="cols.Columns[index]" ShowLabels="cur.ShowLabels" GenericName="@cur.Chain.LastOrDefault()"
+                            OnSelect="row => Select(index, row)" />
+            }
+        </div>
+    }
+    else if (_tab == "issues")
+    {
+        <IssuesView Config="cur" OnOpen="OpenIssue" />
+    }
+</div>
+
+@code {
+    private string _tab = "columns";
+
+    protected override void OnInitialized() => Service.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void Select(int column, ViewNode row)
+    {
+        Service.Columns?.Select(column, row);
+        StateHasChanged();
+    }
+
+    private void OpenIssue(Issue issue)
+    {
+        if (Service.Columns == null) return;
+        Service.Columns.OpenPath(issue.Path);
+        _tab = "columns";
+    }
+
+    public void Dispose() => Service.Changed -= OnChanged;
+}

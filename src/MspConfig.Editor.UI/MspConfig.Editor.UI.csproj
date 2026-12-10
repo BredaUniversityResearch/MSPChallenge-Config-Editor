@@ -4,12 +4,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <ComponentsPackageVersion Condition="'$(MspTfm)' == 'net9.0'">9.0.0</ComponentsPackageVersion>
-    <ComponentsPackageVersion Condition="'$(ComponentsPackageVersion)' == ''">10.0.0</ComponentsPackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <SupportedPlatform Include="browser" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="$(ComponentsPackageVersion)" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../MspConfig.Core/MspConfig.Core.csproj" />
     <ProjectReference Include="../MspConfig.Stores/MspConfig.Stores.csproj" />
   </ItemGroup>

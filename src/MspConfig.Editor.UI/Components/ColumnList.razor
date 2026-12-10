@@ -1,0 +1,42 @@
+<div class="col">
+    <div class="col-title">@Column.Title</div>
+    <div class="col-rows">
+        @if (Column.Rows.Count > 150)
+        {
+            <Virtualize Items="Normal" Context="row" ItemSize="26">
+                <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName" OnSelect="() => OnSelect.InvokeAsync(row)" />
+            </Virtualize>
+        }
+        else
+        {
+            @foreach (var row in Normal)
+            {
+                <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName" OnSelect="() => OnSelect.InvokeAsync(row)" />
+            }
+        }
+        @if (Scriban.Count > 0)
+        {
+            <div class="group-title" title="Fields for the Scriban template; they stay in this file and are never written to a region or generic config.">Scriban (editor only)</div>
+            @foreach (var row in Scriban)
+            {
+                <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="false" GenericName="GenericName" OnSelect="() => OnSelect.InvokeAsync(row)" />
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ColumnState.Column Column { get; set; } = null!;
+    [Parameter] public bool ShowLabels { get; set; }
+    [Parameter] public string? GenericName { get; set; }
+    [Parameter] public EventCallback<ViewNode> OnSelect { get; set; }
+
+    private List<ViewNode> Normal = new();
+    private List<ViewNode> Scriban = new();
+
+    protected override void OnParametersSet()
+    {
+        Normal = Column.Rows.Where(r => !ViewTree.IsScribanKey(r.Key)).ToList();
+        Scriban = Column.Rows.Where(r => ViewTree.IsScribanKey(r.Key)).ToList();
+    }
+}

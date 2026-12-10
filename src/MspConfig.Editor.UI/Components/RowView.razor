@@ -1,0 +1,30 @@
+<div class="row @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
+    <span class="cap">@ViewTree.Caption(Row)</span>
+    <Chip Node="Row" Show="ShowLabels" GenericName="GenericName" />
+    @if (Row.Origin == Origin.None)
+    {
+        <span class="val null">NULL</span>
+        @if (Row.Inherited != null) { <span class="quiet">generic: @ViewTree.Summary(Row.Inherited)</span> }
+    }
+    else
+    {
+        <span class="val @ValueClass">@Text</span>
+        @if (ShowLabels && Row.Origin == Origin.Overridden && Row.Inherited != null && !Row.SameAsInherited)
+        {
+            <span class="quiet">generic: @ViewTree.Summary(Row.Inherited)</span>
+        }
+    }
+    @if (ViewTree.CanOpen(Row)) { <span class="arrow">›</span> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ViewNode Row { get; set; } = null!;
+    [Parameter] public bool Selected { get; set; }
+    [Parameter] public bool ShowLabels { get; set; }
+    [Parameter] public string? GenericName { get; set; }
+    [Parameter] public EventCallback OnSelect { get; set; }
+
+    private string Text => Row.Children != null && Row.Value == null ? Row.Children.Count + " entries" : ViewTree.Summary(Row.Value);
+    private string Full => Row.Value is JString s ? s.Value : Text;
+    private string ValueClass => Row.Value switch { JString => "str", JNumber => "num", JBool => "bool", _ => "obj" };
+}

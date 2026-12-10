@@ -4,6 +4,14 @@
         <span class="muted">@Workspace.Store.Capabilities.Description</span>
         @if (Workspace.Scanning) { <span class="muted">listing…</span> }
         else if (Workspace.Done < Workspace.Total) { <span class="muted">classifying @Workspace.Done / @Workspace.Total</span> }
+        @if (Workspace.ClassifiedIn is { } done)
+        {
+            <span class="muted" title="Load timer: listing @Workspace.ListedIn?.TotalSeconds.ToString("0.00") s">loaded in @done.TotalSeconds.ToString("0.00") s</span>
+        }
+        else if (Workspace.ListedIn is { } listed)
+        {
+            <span class="muted">listed in @listed.TotalSeconds.ToString("0.00") s</span>
+        }
         <button class="link" @onclick="() => Service.Close(Workspace)">close</button>
     </div>
     @if (Workspace.Error != null)

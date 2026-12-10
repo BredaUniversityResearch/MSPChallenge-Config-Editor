@@ -1,0 +1,23 @@
+@if (Config.Issues.Count == 0)
+{
+    <p class="muted">No issues.</p>
+}
+else
+{
+    <table class="issues">
+        @foreach (var i in Config.Issues.OrderBy(i => i.Severity))
+        {
+            <tr class="@i.Severity.ToString().ToLowerInvariant()" @onclick="() => OnOpen.InvokeAsync(i)">
+                <td><span class="sev">@i.Severity.ToString().ToLowerInvariant()</span></td>
+                <td>@i.Code</td>
+                <td class="path">@i.Path</td>
+                <td>@i.Message</td>
+            </tr>
+        }
+    </table>
+}
+
+@code {
+    [Parameter, EditorRequired] public OpenedConfig Config { get; set; } = null!;
+    [Parameter] public EventCallback<Issue> OnOpen { get; set; }
+}

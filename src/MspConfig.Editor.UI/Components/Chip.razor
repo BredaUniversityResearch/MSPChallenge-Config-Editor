@@ -1,0 +1,38 @@
+@* The provenance label of a value. Hidden when the config has no generic parent. *@
+@if (Show)
+{
+    <span class="chip @Css" title="@Tip">@Text</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public ViewNode Node { get; set; } = null!;
+    [Parameter] public bool Show { get; set; }
+    [Parameter] public string? GenericName { get; set; }
+
+    private string Css => Node.Origin switch
+    {
+        Origin.Generic => "c-generic",
+        Origin.Overridden => Node.SameAsInherited ? "c-same" : "c-over",
+        Origin.Region => "c-region",
+        Origin.None => "c-none",
+        _ => Node.OverrideCount > 0 ? "c-mixed" : "c-generic",
+    };
+
+    private string Text => Node.Origin switch
+    {
+        Origin.Generic => "generic",
+        Origin.Overridden => Node.SameAsInherited ? "= generic" : "overridden",
+        Origin.Region => "region",
+        Origin.None => "none",
+        _ => Node.OverrideCount > 0 ? Node.OverrideCount + " changed" : "generic",
+    };
+
+    private string Tip => Node.Origin switch
+    {
+        Origin.Generic => "Comes from the generic config" + (GenericName != null ? " " + GenericName : ""),
+        Origin.Overridden => Node.SameAsInherited ? "Set in the region, but equal to the generic value" : "Set in the region; the generic has another value",
+        Origin.Region => "Only in the region config",
+        Origin.None => "Set to null in the region: the generic value is switched off",
+        _ => Node.OverrideCount > 0 ? "Contains values that are not from the generic" : "Everything in here comes from the generic",
+    };
+}

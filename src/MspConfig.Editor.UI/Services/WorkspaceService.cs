@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using MspConfig.Core.Merge;
 using MspConfig.Core.Documents;
 using MspConfig.Core.Store;
 
@@ -14,6 +16,10 @@ public sealed class Workspace(IConfigStore store, string label)
     public int Done { get; internal set; }
     public int Total { get; internal set; }
     public string? Error { get; internal set; }
+    /// <summary>Load timers (can be removed again): the listing, and the whole classification.</summary>
+    public TimeSpan? ListedIn { get; internal set; }
+    public TimeSpan? ClassifiedIn { get; internal set; }
+    internal Stopwatch Clock { get; } = Stopwatch.StartNew();
     internal CancellationTokenSource Cancel { get; } = new();
 }
 
@@ -28,6 +34,12 @@ public sealed class WorkspaceService
     public FileEntry? SelectedFile { get; private set; }
     public event Action? Changed;
 
+    /// <summary>The selected file opened read only (null until it is opened, or for files that cannot be opened).</summary>
+    public OpenedConfig? Current { get; private set; }
+    public ColumnState? Columns { get; private set; }
+    public bool Opening { get; private set; }
+    private int _openVersion;
+
     public bool IsExpanded(Workspace w, string folderPath) => !_collapsed.Contains(w.Label + "\n" + folderPath);
 
     public void Toggle(Workspace w, string folderPath)
@@ -41,6 +53,29 @@ public sealed class WorkspaceService
     {
         SelectedWorkspace = w;
         SelectedFile = file;
+        Current = null;
+        Columns = null;
+        Changed?.Invoke();
+        if (file != null && file.Status == ClassifyStatus.Done && file.Kind != ConfigKind.Other) _ = OpenCurrentAsync(w, file);
+    }
+
+    private async Task OpenCurrentAsync(Workspace w, FileEntry file)
+    {
+        var version = ++_openVersion;
+        Opening = true;
+        Changed?.Invoke();
+        await Task.Yield();
+        OpenedConfig? opened = null;
+        try { opened = await ConfigOpener.OpenAsync(w.Set, file); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            opened = new OpenedConfig { Entry = file, Kind = file.Kind };
+            opened.Issues.Add(new Issue(IssueSeverity.Error, "open_failed", "", e.Message));
+        }
+        if (version != _openVersion) return; // another file was selected meanwhile
+        Current = opened;
+        Columns = new ColumnState(opened);
+        Opening = false;
         Changed?.Invoke();
     }
 
@@ -56,6 +91,7 @@ public sealed class WorkspaceService
             w.Tree = ConfigTree.Build(w.Set);
             w.Total = w.Set.PendingCount;
             w.Scanning = false;
+            w.ListedIn = w.Clock.Elapsed;
             Changed?.Invoke();
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -86,6 +122,7 @@ public sealed class WorkspaceService
         }
         catch (OperationCanceledException) { }
         catch (Exception e) { w.Error = e.Message; }
+        w.ClassifiedIn = w.Clock.Elapsed;
         Changed?.Invoke();
     }
 
@@ -93,7 +130,7 @@ public sealed class WorkspaceService
     {
         w.Cancel.Cancel();
         _all.Remove(w);
-        if (SelectedWorkspace == w) { SelectedWorkspace = null; SelectedFile = null; }
+        if (SelectedWorkspace == w) { SelectedWorkspace = null; SelectedFile = null; Current = null; Columns = null; }
         Changed?.Invoke();
     }
 }
