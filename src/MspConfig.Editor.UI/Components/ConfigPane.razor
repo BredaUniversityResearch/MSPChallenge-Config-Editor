@@ -50,7 +50,7 @@
                 var folds = _fold ? FoldCount(cols.Columns.Count) : 0;
                 <ColumnList Column="cols.Columns[index]" ShowLabels="cur.ShowLabels" GenericName="@cur.Chain.LastOrDefault()"
                             HideGeneric="_hideGeneric" Folded="index < folds" Pinned="_pinned == index" OnTogglePin="() => TogglePin(index)" Overrides="cols.Overrides"
-                            OnSelect="row => Select(index, row)" />
+                            OnSelect="row => Select(index, row)" OnShowRegions="row => ShowRegions(index, row)" />
             }
         </div>
     }
@@ -80,6 +80,12 @@
         if (_width <= 0 || columns * ColWidth <= _width) return 0;
         var k = (int)Math.Ceiling((double)(columns * ColWidth - _width) / (ColWidth - StripWidth));
         return Math.Min(k, columns - 1);
+    }
+
+    private void ShowRegions(int column, ViewNode row)
+    {
+        _pinned = null;
+        Service.Columns?.ShowRegionValues(column, row);
     }
 
     private void TogglePin(int index) => _pinned = _pinned == index ? null : index;

@@ -11,6 +11,10 @@
             <button class="collapse" @onclick="OnTogglePin" title="Collapse this column">&lt;</button>
         }
     </div>
+    @if (Column.Overrides == null)
+    {
+        <input class="col-filter" type="search" placeholder="filter…" value="@Column.Filter" @oninput="OnFilter" />
+    }
     <div class="col-rows">
         @if (Column.Overrides is { } list)
         {
@@ -29,7 +33,7 @@
         {
             <Virtualize Items="Visible" Context="row" ItemSize="26">
                 <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
-                         OverrideCount="CountFor(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
+                         OverrideCount="CountFor(row)" CanShowRegions="HasOwn(row)" OnShowRegions="() => OnShowRegions.InvokeAsync(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             </Virtualize>
         }
         else
@@ -37,12 +41,12 @@
             @foreach (var row in Visible)
             {
                 <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
-                         OverrideCount="CountFor(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
+                         OverrideCount="CountFor(row)" CanShowRegions="HasOwn(row)" OnShowRegions="() => OnShowRegions.InvokeAsync(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             }
         }
         @if (Hidden > 0)
         {
-            <div class="quiet hidden-note">@Hidden unchanged hidden</div>
+            <div class="quiet hidden-note">@Hidden hidden by the filter@(HideGeneric && ShowLabels ? " or the unchanged switch" : "")</div>
         }
         @if (Scriban.Count > 0)
         {
@@ -67,22 +71,36 @@
     [Parameter] public string? GenericName { get; set; }
     [Parameter] public OverrideIndex? Overrides { get; set; }
     [Parameter] public EventCallback<ViewNode> OnSelect { get; set; }
+    [Parameter] public EventCallback<ViewNode> OnShowRegions { get; set; }
 
     private List<ViewNode> Visible = new();
     private List<ViewNode> Scriban = new();
     private int Hidden;
 
-    protected override void OnParametersSet()
+    protected override void OnParametersSet() => Recompute();
+
+    private void OnFilter(ChangeEventArgs e)
+    {
+        Column.Filter = e.Value as string ?? "";
+        Recompute();
+    }
+
+    private void Recompute()
     {
         var normal = Column.Rows.Where(r => !ViewTree.IsScribanKey(r.Key)).ToList();
         Scriban = Column.Rows.Where(r => ViewTree.IsScribanKey(r.Key)).ToList();
         // "only changed": drop what comes unchanged from the generic
         Visible = HideGeneric && ShowLabels ? normal.Where(r => !Unchanged(r)).ToList() : normal;
+        var f = Column.Filter.Trim();
+        if (f.Length > 0) Visible = Visible.Where(r => ViewTree.Caption(r).Contains(f, StringComparison.OrdinalIgnoreCase)).ToList();
         Hidden = normal.Count - Visible.Count;
     }
 
     private static bool Unchanged(ViewNode r) =>
         r.Origin == Origin.Generic || r.Origin == Origin.Container && r.OverrideCount == 0;
+
+    private bool HasOwn(ViewNode row) =>
+        Overrides?.At(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true;
 
     private int CountFor(ViewNode row) => Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
 

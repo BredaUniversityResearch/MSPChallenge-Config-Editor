@@ -1,6 +1,10 @@
 <div class="row @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
     <span class="cap">@ViewTree.Caption(Row)</span>
-    @if (OverrideCount > 0) { <span class="chip c-overrides" title="@OverrideCount region value(s) replace the generic here or below">@OverrideCount @(OverrideCount == 1 ? "override" : "overrides")</span> }
+    @if (OverrideCount > 0)
+    {
+        <span class="chip c-overrides @(CanShowRegions ? "click" : "")" title="@OverrideCount region value(s) replace the generic here or below@(CanShowRegions ? " (click to list the regions)" : "")"
+              @onclick="OnChipClick" @onclick:stopPropagation="CanShowRegions">@OverrideCount @(OverrideCount == 1 ? "override" : "overrides")</span>
+    }
     <Chip Node="Row" Show="ShowLabels" GenericName="GenericName" />
     @if (ViewTree.HasScribanBelow(Row)) { <span class="chip c-scriban" title="Contains Scriban fields (//scriban_...) below this row">scriban</span> }
     @if (Row.Origin == Origin.None)
@@ -25,6 +29,10 @@
     [Parameter] public bool ShowLabels { get; set; }
     [Parameter] public string? GenericName { get; set; }
     [Parameter] public int OverrideCount { get; set; }
+    /// <summary>Regions override this row as a whole (an object or list): the chip lists them.</summary>
+    [Parameter] public bool CanShowRegions { get; set; }
+    [Parameter] public EventCallback OnShowRegions { get; set; }
+    private Task OnChipClick() => CanShowRegions ? OnShowRegions.InvokeAsync() : Task.CompletedTask;
     [Parameter] public EventCallback OnSelect { get; set; }
 
     private string Text => Row.Children != null && Row.Value == null ? Row.Children.Count + " entries" : ViewTree.Summary(Row.Value);
