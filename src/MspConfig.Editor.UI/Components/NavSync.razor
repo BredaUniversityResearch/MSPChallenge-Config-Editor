@@ -1,0 +1,62 @@
+@* Keeps the address bar in step with the open file and columns, so the browser back button returns to where you came from. *@
+@implements IDisposable
+@using System.Web
+@using Microsoft.AspNetCore.Components.Routing
+@inject WorkspaceService Service
+@inject NavigationManager Nav
+
+@code {
+    private sealed record State(string? Ws, string? File, string At);
+
+    protected override void OnInitialized()
+    {
+        Service.Changed += OnChanged;
+        Nav.LocationChanged += OnLocation;
+    }
+
+    private State Desired() => new(Service.SelectedWorkspace?.Label, Service.SelectedFile?.Path, Service.Columns?.CurrentPath() ?? "");
+
+    private State FromUri(string uri)
+    {
+        var q = HttpUtility.ParseQueryString(new Uri(uri).Query);
+        return new State(q["ws"], q["file"], q["at"] ?? "");
+    }
+
+    // a file changes -> new history entry; moving around inside a file only rewrites the current entry
+    private void OnChanged()
+    {
+        var file = Service.SelectedFile;
+        var loading = Service.Opening || (file is { Status: ClassifyStatus.Done } && file.Kind != ConfigKind.Other && Service.Current == null);
+        if (loading) return;
+        var d = Desired();
+        var cur = FromUri(Nav.Uri);
+        if (d == cur) return;
+        var push = d.Ws != cur.Ws || d.File != cur.File;
+        var p = new Dictionary<string, object?> { ["ws"] = d.Ws, ["file"] = d.File, ["at"] = d.At == "" ? null : d.At };
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(p), new NavigationOptions { ReplaceHistoryEntry = !push });
+    }
+
+    // back / forward: open what the address says
+    private void OnLocation(object? sender, LocationChangedEventArgs e)
+    {
+        var s = FromUri(e.Location);
+        if (s == Desired()) return;
+        var ws = Service.Workspaces.FirstOrDefault(w => w.Label == s.Ws);
+        if (ws == null) return;
+        var file = s.File == null ? null : ws.Set.Find(s.File);
+        if (s.File != null && file == null) return;
+        if (file == null) Service.Select(ws, null);
+        else if (file == Service.SelectedFile && Service.Columns != null)
+        {
+            Service.Columns.OpenPath(s.At);
+            Service.NotifyChanged();
+        }
+        else Service.SelectAt(ws, file, s.At);
+    }
+
+    public void Dispose()
+    {
+        Service.Changed -= OnChanged;
+        Nav.LocationChanged -= OnLocation;
+    }
+}

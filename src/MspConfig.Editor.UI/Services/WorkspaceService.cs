@@ -52,6 +52,9 @@ public sealed class WorkspaceService
         Changed?.Invoke();
     }
 
+    /// <summary>Tells the views that the open columns changed (they re-render; the address bar follows).</summary>
+    public void NotifyChanged() => Changed?.Invoke();
+
     /// <summary>Selects a file and opens its columns along a path ("/" separated keys) once it is loaded.</summary>
     public void SelectAt(Workspace w, FileEntry file, string path)
     {

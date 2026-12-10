@@ -94,6 +94,7 @@
     {
         _pinned = null;
         Service.Columns?.ShowRegionValues(column, row);
+        Service.NotifyChanged();
     }
 
     private void TogglePin(int index) => _pinned = _pinned == index ? null : index;
@@ -129,7 +130,7 @@
     {
         _pinned = null;
         Service.Columns?.Select(column, row);
-        StateHasChanged();
+        Service.NotifyChanged();
     }
 
     private void OpenIssue(Issue issue)
@@ -137,6 +138,7 @@
         if (Service.Columns == null) return;
         Service.Columns.OpenPath(issue.Path);
         _tab = "columns";
+        Service.NotifyChanged();
     }
 
     public void Dispose()

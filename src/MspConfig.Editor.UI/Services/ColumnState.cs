@@ -33,6 +33,9 @@ public sealed class ColumnState
     /// <summary>For a generic config: the regions that override its values (null until it is computed).</summary>
     public OverrideIndex? Overrides { get; private set; }
 
+    /// <summary>The "/" separated keys selected in the open columns (the value the user is looking at).</summary>
+    public string CurrentPath() => string.Join("/", Columns.Where(c => c.Overrides == null && c.Selected != null).Select(c => c.Selected!));
+
     public string PathOf(Column c, ViewNode row) => c.Prefix == "" ? row.Key : c.Prefix + "/" + row.Key;
 
     public void Select(int column, ViewNode row)
