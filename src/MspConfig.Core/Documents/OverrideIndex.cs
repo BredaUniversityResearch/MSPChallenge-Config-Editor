@@ -34,7 +34,7 @@ public sealed class OverrideIndex
     /// <summary>Real overrides (not redundant ones) at this path or anywhere below it.</summary>
     public int CountBelow(string path) => _below.GetValueOrDefault(path);
 
-    /// <summary>Region values equal to the generic, at this path or below.</summary>
+    /// <summary>Region values equal to the generic, at this path or below (not shown; the region save removes them).</summary>
     public int RedundantBelow(string path) => _redundantBelow.GetValueOrDefault(path);
 
     /// <summary>Every region that has this field, ordered by the path of its file; the ones that do not set it inherit.</summary>
@@ -44,7 +44,8 @@ public sealed class OverrideIndex
         var list = new List<RegionValue>();
         foreach (var r in _regions.OrderBy(r => r.Entry.Path, StringComparer.Ordinal))
         {
-            if (own.TryGetValue(r.Entry.Path, out var o)) list.Add(o);
+            // a value equal to the generic is not an override: it is listed like an inherited one
+            if (own.TryGetValue(r.Entry.Path, out var o)) list.Add(o.Kind == RegionValueKind.Redundant ? o with { Kind = RegionValueKind.Inherited } : o);
             else if (ValueIn(r, path) is { } v) list.Add(new RegionValue(r.Entry.Path, r.Entry.Name, v, RegionValueKind.Inherited));
         }
         return list;

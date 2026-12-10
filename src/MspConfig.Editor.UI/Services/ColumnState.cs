@@ -41,7 +41,7 @@ public sealed class ColumnState
         col.Selected = row.Key;
         var path = PathOf(col, row);
         if (ViewTree.CanOpen(row)) Columns.Add(new Column(row.Key, path, ViewTree.Rows(row)));
-        else if (Overrides?.At(path) is { Count: > 0 }) Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
+        else if (Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true) Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
     }
 
     /// <summary>Opens the columns along a "/" separated path of keys; false when a key is not found (the rest is skipped).</summary>

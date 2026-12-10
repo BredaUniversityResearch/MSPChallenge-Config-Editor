@@ -13,7 +13,6 @@
                 <div class="row" title="@o.RegionPath">
                     <span class="cap">@o.RegionName</span>
                     @if (o.Kind == RegionValueKind.Overridden) { <span class="chip c-over" title="The region sets its own value">overridden</span> }
-                    else if (o.Kind == RegionValueKind.Redundant) { <span class="chip c-same" title="The region sets the same value as the generic; it is removed when the region is saved">redundant</span> }
                     else if (o.Kind == RegionValueKind.Null) { <span class="chip c-none" title="The region switches the generic value off">none</span> }
                     @if (o.Kind == RegionValueKind.Null) { <span class="val null">NULL</span> }
                     else { <span class="val @ValueClass(o.Value)">@ViewTree.Summary(o.Value)</span> }
@@ -24,7 +23,7 @@
         {
             <Virtualize Items="Visible" Context="row" ItemSize="26">
                 <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
-                         OverrideCount="CountFor(row)" RedundantCount="RedundantFor(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
+                         OverrideCount="CountFor(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             </Virtualize>
         }
         else
@@ -32,7 +31,7 @@
             @foreach (var row in Visible)
             {
                 <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
-                         OverrideCount="CountFor(row)" RedundantCount="RedundantFor(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
+                         OverrideCount="CountFor(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             }
         }
         @if (Hidden > 0)
@@ -78,8 +77,6 @@
 
     private static bool Unchanged(ViewNode r) =>
         r.Origin == Origin.Generic || r.Origin == Origin.Container && r.OverrideCount == 0;
-
-    private int RedundantFor(ViewNode row) => Overrides?.RedundantBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
 
     private int CountFor(ViewNode row) => Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
 

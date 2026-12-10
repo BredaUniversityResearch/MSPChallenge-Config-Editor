@@ -209,7 +209,7 @@ public class OverrideIndexTests
         var idx = await Index();
         var v = idx.ValuesAt("datamodel/meta/0/layer_short");
         Assert.Equal(new[] { "r.json", "r2.json", "r3.json" }, v.Select(x => x.RegionPath).ToArray());
-        Assert.Equal(new[] { RegionValueKind.Overridden, RegionValueKind.Overridden, RegionValueKind.Redundant }, v.Select(x => x.Kind).ToArray());
+        Assert.Equal(new[] { RegionValueKind.Overridden, RegionValueKind.Overridden, RegionValueKind.Inherited }, v.Select(x => x.Kind).ToArray());
         var inherited = idx.ValuesAt("datamodel/meta/0/layer_geotype");
         Assert.Equal(3, inherited.Count);
         Assert.All(inherited, x => Assert.Equal(RegionValueKind.Inherited, x.Kind));
