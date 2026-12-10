@@ -4,7 +4,13 @@
     <div class="col-strip" @onclick="OnTogglePin" title="@Column.Title (click to keep open)"><span>@Column.Title@(Column.Selected != null ? " › " + Column.Selected : "")</span></div>
   }
   <div class="col-body">
-    <div class="col-title" @onclick="OnTogglePin" title="@(Folded ? "Click to fold again" : null)">@Column.Title</div>
+    <div class="col-title">
+        <span class="col-title-text">@Column.Title</span>
+        @if (Folded)
+        {
+            <button class="pin @(Pinned ? "on" : "")" @onclick="OnTogglePin" title="@(Pinned ? "Unpin: fold this column again" : "Pin: keep this column open")">📌</button>
+        }
+    </div>
     <div class="col-rows">
         @if (Column.Overrides is { } list)
         {

@@ -73,6 +73,10 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .col.folded .col-body { position: absolute; left: 0; top: 0; bottom: 0; width: 360px; z-index: 20; visibility: hidden; box-shadow: 6px 0 14px rgba(0, 0, 0, .25); }
 .col.folded:hover .col-body { animation: fold-show 0s linear .15s forwards; }
 .col.folded.pinned .col-body { visibility: visible; animation: none; }
-.col.folded .col-title { cursor: pointer; }
+.col-title { display: flex; align-items: center; gap: 6px; }
+.col-title-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin { border: 1px solid transparent; background: none; cursor: pointer; padding: 0 4px; border-radius: 4px; opacity: .45; font-size: 12px; }
+.pin:hover { opacity: 1; background: #eef1f5; }
+.pin.on { opacity: 1; background: #dbe8ff; border-color: #9db8ee; }
 @keyframes fold-show { to { visibility: visible; } }
 .pane { min-width: 0; }
