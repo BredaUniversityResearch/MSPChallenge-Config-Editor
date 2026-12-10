@@ -47,7 +47,7 @@
                 var index = c;
                 <ColumnList Column="cols.Columns[index]" ShowLabels="cur.ShowLabels" GenericName="@cur.Chain.LastOrDefault()"
                             HideGeneric="_hideGeneric" Overrides="cols.Overrides"
-                            OnSelect="row => Select(index, row)" OnOpenRegion="OpenRegion" />
+                            OnSelect="row => Select(index, row)" />
             }
         </div>
     }
@@ -76,12 +76,6 @@
         if (Service.Columns == null) return;
         Service.Columns.OpenPath(issue.Path);
         _tab = "columns";
-    }
-
-    private void OpenRegion(string path)
-    {
-        var ws = Service.SelectedWorkspace;
-        if (ws?.Set.Find(path) is { } entry) Service.Select(ws, entry);
     }
 
     public void Dispose() => Service.Changed -= OnChanged;
