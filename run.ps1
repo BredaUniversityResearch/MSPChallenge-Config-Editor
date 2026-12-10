@@ -2,7 +2,7 @@
 .SYNOPSIS  Asks for the editor settings, writes them to .env and starts docker compose.
 .PARAMETER Reconfigure  Ask again even when .env exists (current values are the defaults).
 .PARAMETER NoStart      Only write .env.
-.PARAMETER Build        Build the image from source instead of pulling it.
+.PARAMETER Build        Build the image from source without asking (otherwise asked when a Dockerfile is next to the script).
 .PARAMETER Down         Stop the editor and exit.
 #>
 [CmdletBinding()]
@@ -64,6 +64,11 @@ if ($Reconfigure -or -not (Test-Path $envFile)) {
 }
 
 if ($NoStart) { exit 0 }
+# source checkout: offer a rebuild (default yes once, since the image is not on Docker Hub yet)
+if (-not $Build -and (Test-Path (Join-Path $PSScriptRoot 'Dockerfile'))) {
+    $a = Read-Host 'Rebuild the image from the source here? (y = build, n = pull the published image) [y]'
+    if ($a -notmatch '^n') { $Build = $true }
+}
 if ($Build) { docker compose up -d --build } else { docker compose pull; docker compose up -d }
 if ($LASTEXITCODE -ne 0) { throw 'docker compose failed' }
 $p = if ($cur.ContainsKey('MSP_PORT')) { $cur['MSP_PORT'] } else { '8080' }
