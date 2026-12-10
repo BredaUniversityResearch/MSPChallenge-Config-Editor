@@ -62,7 +62,6 @@ public static class ConfigOpener
                 break;
         }
 
-        AddTemplateIssues(set, entry, doc, issues);
         if (entry.Kind is ConfigKind.Region or ConfigKind.Generic && ConfigSet.HasScribanKey(doc))
             issues.Add(new Issue(IssueSeverity.Error, "scriban_in_split", "", "A //scriban_ field in a region or generic config would reach the server through the split."));
         result.Issues.AddRange(issues);
@@ -114,15 +113,6 @@ public static class ConfigOpener
         var o = new OpenedConfig { Entry = entry, Kind = entry.Kind };
         o.Issues.Add(new Issue(IssueSeverity.Error, code, "", message));
         return o;
-    }
-
-    private static void AddTemplateIssues(ConfigSet set, FileEntry entry, JObject doc, List<Issue> issues)
-    {
-        if (entry.Kind is ConfigKind.Region or ConfigKind.Generic) return;
-        if (entry.HasScribanFields && !entry.HasSidecar)
-            issues.Add(new Issue(IssueSeverity.Warning, "sidecar_missing", "", "Template config without its .json.scriban file; it is written when you save."));
-        if (entry.HasSidecar && ScribanTemplateGenerator.Generate(doc, null) == null)
-            issues.Add(new Issue(IssueSeverity.Warning, "sidecar_without_loop", "", "A .json.scriban file exists but the config has no for-loop."));
     }
 
     /// <summary>Info items that the save would clean up.</summary>

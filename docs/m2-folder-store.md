@@ -47,7 +47,7 @@ the mapping and run `docker compose up -d` again (only the editor container is r
 - `ConfigSet`: one listing, then lazy classification by content (first 64 KB must contain `metadata` and `datamodel`,
   otherwise a large file is "other" without a full parse; files over 8 MB are listed, not classified).
 - `FileEntry`: kind (`Generic`, `Region`, `Complete`, `Legacy`, `Other`), status (`Pending`, `Done`, `Invalid`,
-  `TooLarge`), message, `Parent`, `HasScribanFields`, `HasSidecar`, `IsTemplate`.
+  `TooLarge`), message, `Parent`, `HasScribanFields`, `IsTemplate`.
 - Duplicate names (`Duplicates`, `IsDuplicate`), `UsedBy(generic)` (direct and through child generics),
   `LoadWithParentsAsync` (the file plus its chain, ready for `ParentChain.PoolOf`; used from M3).
 - `ConfigTree`: folders first, then files, sorted without case.
@@ -71,8 +71,7 @@ Without Docker: publish `src/MspConfig.Web` into `src/MspConfig.Server/wwwroot`,
    badges fill in while "classifying n / m" counts up. The page stays usable.
 2. **Split folder**: a region shows *region*, its generic *generic*; select the region: parent "found". Select the generic:
    "Used by" lists the regions.
-3. **Legacy and template**: a legacy file shows *old format* with the note in the details; a template shows *template*
-   (+ *sidecar* when its `.json.scriban` is there).
+3. **Legacy and template**: a legacy file shows *old format* with the note in the details; a template shows *template*.
 4. **Invalid and other**: a broken JSON file shows *invalid* with line and column; a JSON without `metadata`/`datamodel`
    is greyed *other*.
 5. **Duplicates**: copy a generic to another sub folder; both get *duplicate name* and the folder shows the warning.

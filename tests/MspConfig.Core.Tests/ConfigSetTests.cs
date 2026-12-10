@@ -34,12 +34,11 @@ public class ConfigSetTests
     }
 
     [Fact]
-    public async Task Scan_lists_json_files_only_and_sidecars_are_flags()
+    public async Task Scan_lists_json_files_only()
     {
         var set = await Scanned();
         Assert.Equal(8, set.Entries.Count);
         Assert.DoesNotContain(set.Entries, e => e.Path.EndsWith(".scriban"));
-        Assert.True(set.Find("tpl.json")!.HasSidecar);
     }
 
     [Fact]
@@ -57,21 +56,13 @@ public class ConfigSetTests
     }
 
     [Fact]
-    public async Task Template_is_flagged_by_scriban_fields_and_sidecar()
+    public async Task Template_is_flagged_by_scriban_fields()
     {
         var set = await Scanned();
         var t = set.Find("tpl.json")!;
         Assert.True(t.HasScribanFields);
         Assert.True(t.IsTemplate);
         Assert.False(set.Find("full.json")!.IsTemplate);
-    }
-
-    [Fact]
-    public async Task Sidecar_alone_makes_a_template()
-    {
-        var set = await Scanned(Folder().Add("full.json.scriban", "x"));
-        Assert.True(set.Find("full.json")!.IsTemplate);
-        Assert.False(set.Find("full.json")!.HasScribanFields);
     }
 
     [Fact]

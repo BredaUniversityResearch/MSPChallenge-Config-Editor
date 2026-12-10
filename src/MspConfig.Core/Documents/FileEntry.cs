@@ -31,9 +31,8 @@ public sealed class FileEntry
     /// <summary>Any "//scriban_" key found while parsing.</summary>
     public bool HasScribanFields { get; internal set; }
     /// <summary>A file "name.json.scriban" lies next to it.</summary>
-    public bool HasSidecar { get; internal set; }
-    /// <summary>Template config: Scriban fields or a sidecar (design 8A). Never a parent or a region.</summary>
-    public bool IsTemplate => HasScribanFields || HasSidecar;
+    /// <summary>Template config: Has Scriban fields. Never a parent or a region.</summary>
+    public bool IsTemplate => HasScribanFields;
 
     public override string ToString() => $"{Path} [{Status}/{Kind}]";
 }

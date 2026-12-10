@@ -64,16 +64,6 @@ public class OpenedConfigTests
     }
 
     [Fact]
-    public async Task Template_without_sidecar_warns_and_with_sidecar_does_not()
-    {
-        const string tpl = """{"metadata":{},"datamodel":{"meta":[{"layer_name":"x"}],"l":[{"k":1,"//scriban_for_loop_array_name":"A","//scriban_for_loop_element_name":"a"}],"simulation_settings":{}}}""";
-        var (_, a) = await Open(new MemoryConfigStore().Add("t.json", tpl), "t.json");
-        Assert.Contains(a.Issues, i => i.Code == "sidecar_missing");
-        var (_, b) = await Open(new MemoryConfigStore().Add("t.json", tpl).Add("t.json.scriban", "x"), "t.json");
-        Assert.DoesNotContain(b.Issues, i => i.Code == "sidecar_missing");
-    }
-
-    [Fact]
     public void Rows_open_one_level_of_a_value_and_keep_its_label()
     {
         var n = new ViewNode { Key = "x", Origin = Origin.Overridden, Value = P("{\"a\":1,\"b\":[1,2]}") };

@@ -16,7 +16,7 @@ else
     <span class="badge @KindClass" title="@KindTip">@KindText</span>
     @if (File.IsTemplate)
     {
-        <span class="badge template" title="@(File.HasSidecar ? "Has a .json.scriban file" : "Has //scriban_ fields")">template@(File.HasSidecar ? " + sidecar" : "")</span>
+        <span class="badge template" title="Has //scriban_ fields">template</span>
     }
 }
 @if (Duplicate)

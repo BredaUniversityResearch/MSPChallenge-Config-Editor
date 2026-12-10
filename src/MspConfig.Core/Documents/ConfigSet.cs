@@ -13,7 +13,6 @@ public sealed class ConfigSet(IConfigStore store, long maxClassifySize = 8 * 102
 {
     private const int PrefilterBytes = 64 * 1024;
     private readonly Dictionary<string, FileEntry> _entries = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _sidecars = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _names = new(StringComparer.Ordinal);
 
     public IConfigStore Store { get; } = store;
@@ -27,16 +26,14 @@ public sealed class ConfigSet(IConfigStore store, long maxClassifySize = 8 * 102
     {
         var list = await Store.ListAsync(ct);
         _entries.Clear();
-        _sidecars.Clear();
         _names.Clear();
         foreach (var f in list)
         {
-            if (f.Path.EndsWith(".json.scriban", StringComparison.Ordinal)) _sidecars.Add(f.Path[..^".scriban".Length]);
-            else if (f.Path.EndsWith(".json", StringComparison.Ordinal)) _entries[f.Path] = new FileEntry(f.Path, f.Size, f.LastModified);
+            // a .json.scriban file is not a config and is not listed
+            if (f.Path.EndsWith(".json", StringComparison.Ordinal) && !f.Path.EndsWith(".json.scriban", StringComparison.Ordinal)) _entries[f.Path] = new FileEntry(f.Path, f.Size, f.LastModified);
         }
         foreach (var e in _entries.Values.OrderBy(e => e.Path, StringComparer.Ordinal))
         {
-            e.HasSidecar = _sidecars.Contains(e.Path);
             if (!_names.TryGetValue(e.Name, out var l)) _names[e.Name] = l = new List<string>();
             l.Add(e.Path);
         }
@@ -120,7 +117,6 @@ public sealed class ConfigSet(IConfigStore store, long maxClassifySize = 8 * 102
         e.Kind = ShapeConverter.Classify(doc);
         e.Status = ClassifyStatus.Done;
         e.HasScribanFields = HasScribanKey(doc);
-        e.HasSidecar = _sidecars.Contains(e.Path);
         e.Parent = null;
         try { e.Parent = ParentChain.ParentOf(doc); }
         catch (ParentProblemException ex) { e.Message = ex.Message; }
