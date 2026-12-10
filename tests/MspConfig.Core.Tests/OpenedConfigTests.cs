@@ -164,3 +164,49 @@ public class ScribanChipTests
         Assert.False(ViewTree.HasScribanBelow(root.Children!.First(n => n.Key == "//scriban_y")));
     }
 }
+
+public class OverrideIndexTests
+{
+    private const string Region2 = """{"metadata":{"parent":"gen","region":"r2"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_name":"A_2","layer_short":"other"}]}}""";
+
+    private static async Task<OverrideIndex> Index()
+    {
+        var store = new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", Region).Add("r2.json", Region2);
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var g = set.Find("gen.json")!;
+        return await OverrideIndex.BuildAsync(set, g, P(Generic));
+    }
+
+    [Fact]
+    public async Task Regions_that_override_a_value_are_listed_for_it()
+    {
+        var idx = await Index();
+        Assert.Equal(2, idx.RegionsChecked);
+        var at = idx.At("datamodel/meta/0/layer_short");
+        Assert.Equal(new[] { "r", "r2" }, at.Select(o => o.RegionName).OrderBy(x => x).ToArray());
+        Assert.Equal("other", ((JString)at.First(o => o.RegionName == "r2").Value!).Value);
+        Assert.Equal("a", ((JString)at[0].GenericValue!).Value);
+    }
+
+    [Fact]
+    public async Task Info_properties_are_matched_by_name_and_counts_add_up_the_tree()
+    {
+        var idx = await Index();
+        Assert.Single(idx.At("datamodel/meta/0/layer_info_properties/1/x"));
+        Assert.Equal(3, idx.CountBelow("datamodel/meta/0"));
+        Assert.Equal(0, idx.CountBelow("datamodel/meta/1"));
+    }
+
+    [Fact]
+    public async Task Parent_problems_point_at_the_parent_field()
+    {
+        var store = new MemoryConfigStore().Add("r.json", Region);
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var o = await ConfigOpener.OpenAsync(set, set.Find("r.json")!);
+        Assert.Equal("metadata/parent", o.Issues.First(i => i.Code == "parent_missing").Path);
+    }
+}

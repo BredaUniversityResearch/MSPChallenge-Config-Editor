@@ -38,6 +38,8 @@ public sealed class WorkspaceService
     public OpenedConfig? Current { get; private set; }
     public ColumnState? Columns { get; private set; }
     public bool Opening { get; private set; }
+    /// <summary>Progress text while the regions are checked for overrides of the open generic.</summary>
+    public string? OverridesStatus { get; private set; }
     private int _openVersion;
 
     public bool IsExpanded(Workspace w, string folderPath) => !_collapsed.Contains(w.Label + "\n" + folderPath);
@@ -76,6 +78,38 @@ public sealed class WorkspaceService
         Current = opened;
         Columns = new ColumnState(opened);
         Opening = false;
+        OverridesStatus = null;
+        Changed?.Invoke();
+        if (opened.Entry.Kind == ConfigKind.Generic && !opened.Entry.IsTemplate) await BuildOverridesAsync(w, opened, version);
+    }
+
+    private async Task BuildOverridesAsync(Workspace w, OpenedConfig opened, int version)
+    {
+        try
+        {
+            // UsedBy needs every file classified
+            while (w.Set.Entries.Any(e => e.Status == ClassifyStatus.Pending))
+            {
+                OverridesStatus = "Waiting for the folder to be read…";
+                Changed?.Invoke();
+                await Task.Delay(300);
+                if (version != _openVersion) return;
+            }
+            var index = await OverrideIndex.BuildAsync(w.Set, opened.Entry, opened.Document, (done, total) =>
+            {
+                if (version != _openVersion) return;
+                OverridesStatus = total == 0 ? null : $"Checking regions for overrides {done}/{total}";
+                Changed?.Invoke();
+            });
+            if (version != _openVersion) return;
+            Columns?.SetOverrides(index);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            if (version == _openVersion) opened.Issues.Add(new Issue(IssueSeverity.Warning, "overrides_failed", "", "Could not check the regions: " + e.Message));
+        }
+        if (version != _openVersion) return;
+        OverridesStatus = null;
         Changed?.Invoke();
     }
 

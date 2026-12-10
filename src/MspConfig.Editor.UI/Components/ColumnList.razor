@@ -1,18 +1,37 @@
 <div class="col">
     <div class="col-title">@Column.Title</div>
     <div class="col-rows">
-        @if (Column.Rows.Count > 150)
+        @if (Column.Overrides is { } list)
         {
-            <Virtualize Items="Normal" Context="row" ItemSize="26">
-                <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName" OnSelect="() => OnSelect.InvokeAsync(row)" />
+            @foreach (var o in list)
+            {
+                <div class="row nav" @onclick="() => OnOpenRegion.InvokeAsync(o.RegionPath)" title="Open @o.RegionPath">
+                    <span class="cap">@o.RegionName</span>
+                    @if (o.IsNull) { <span class="val null">NULL</span> }
+                    else { <span class="val @ValueClass(o.Value)">@ViewTree.Summary(o.Value)</span> }
+                    <span class="quiet">generic: @ViewTree.Summary(o.GenericValue)</span>
+                    <span class="arrow">›</span>
+                </div>
+            }
+        }
+        else if (Visible.Count > 150)
+        {
+            <Virtualize Items="Visible" Context="row" ItemSize="26">
+                <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
+                         OverrideCount="CountFor(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             </Virtualize>
         }
         else
         {
-            @foreach (var row in Normal)
+            @foreach (var row in Visible)
             {
-                <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName" OnSelect="() => OnSelect.InvokeAsync(row)" />
+                <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
+                         OverrideCount="CountFor(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             }
+        }
+        @if (Hidden > 0)
+        {
+            <div class="quiet hidden-note">@Hidden unchanged hidden</div>
         }
         @if (Scriban.Count > 0)
         {
@@ -28,15 +47,29 @@
 @code {
     [Parameter, EditorRequired] public ColumnState.Column Column { get; set; } = null!;
     [Parameter] public bool ShowLabels { get; set; }
+    [Parameter] public bool HideGeneric { get; set; }
     [Parameter] public string? GenericName { get; set; }
+    [Parameter] public OverrideIndex? Overrides { get; set; }
     [Parameter] public EventCallback<ViewNode> OnSelect { get; set; }
+    [Parameter] public EventCallback<string> OnOpenRegion { get; set; }
 
-    private List<ViewNode> Normal = new();
+    private List<ViewNode> Visible = new();
     private List<ViewNode> Scriban = new();
+    private int Hidden;
 
     protected override void OnParametersSet()
     {
-        Normal = Column.Rows.Where(r => !ViewTree.IsScribanKey(r.Key)).ToList();
+        var normal = Column.Rows.Where(r => !ViewTree.IsScribanKey(r.Key)).ToList();
         Scriban = Column.Rows.Where(r => ViewTree.IsScribanKey(r.Key)).ToList();
+        // "only changed": drop what comes unchanged from the generic
+        Visible = HideGeneric && ShowLabels ? normal.Where(r => !Unchanged(r)).ToList() : normal;
+        Hidden = normal.Count - Visible.Count;
     }
+
+    private static bool Unchanged(ViewNode r) =>
+        r.Origin == Origin.Generic || r.Origin == Origin.Container && r.OverrideCount == 0;
+
+    private int CountFor(ViewNode row) => Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
+
+    private static string ValueClass(JNode? v) => v switch { JString => "str", JNumber => "num", JBool => "bool", _ => "obj" };
 }

@@ -13,6 +13,11 @@
         <div class="pane-head">
             <strong>@file.Name</strong> <FileBadges File="file" Duplicate="ws.Set.IsDuplicate(file)" />
             @if (cur is { ShowLabels: true } && cur.Chain.Count > 0) { <span class="muted">generic: @string.Join(" → ", cur.Chain)</span> }
+            @if (cur is { ShowLabels: true } && _tab == "columns")
+            {
+                <label class="switch" title="Show only the values that the region sets itself"><input type="checkbox" @bind="_hideGeneric" /> hide generic values</label>
+            }
+            @if (Service.OverridesStatus != null) { <span class="muted">@Service.OverridesStatus</span> }
             <span class="tabs">
                 <button class="tab @(_tab == "overview" ? "on" : "")" @onclick='() => _tab = "overview"'>Overview</button>
                 @if (cur != null || Service.Opening)
@@ -41,7 +46,8 @@
             {
                 var index = c;
                 <ColumnList Column="cols.Columns[index]" ShowLabels="cur.ShowLabels" GenericName="@cur.Chain.LastOrDefault()"
-                            OnSelect="row => Select(index, row)" />
+                            HideGeneric="_hideGeneric" Overrides="cols.Overrides"
+                            OnSelect="row => Select(index, row)" OnOpenRegion="OpenRegion" />
             }
         </div>
     }
@@ -53,6 +59,7 @@
 
 @code {
     private string _tab = "columns";
+    private bool _hideGeneric;
 
     protected override void OnInitialized() => Service.Changed += OnChanged;
 
@@ -69,6 +76,12 @@
         if (Service.Columns == null) return;
         Service.Columns.OpenPath(issue.Path);
         _tab = "columns";
+    }
+
+    private void OpenRegion(string path)
+    {
+        var ws = Service.SelectedWorkspace;
+        if (ws?.Set.Find(path) is { } entry) Service.Select(ws, entry);
     }
 
     public void Dispose() => Service.Changed -= OnChanged;

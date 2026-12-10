@@ -6,10 +6,14 @@ namespace MspConfig.Editor.UI.Services;
 /// <summary>The open columns of one config: selecting a row opens its content in the next column and drops the later ones.</summary>
 public sealed class ColumnState
 {
-    public sealed class Column(string title, IReadOnlyList<ViewNode> rows)
+    public sealed class Column(string title, string prefix, IReadOnlyList<ViewNode> rows, IReadOnlyList<RegionOverride>? overrides = null)
     {
         public string Title { get; } = title;
+        /// <summary>The path of the node this column opens ("" for the first column).</summary>
+        public string Prefix { get; } = prefix;
         public IReadOnlyList<ViewNode> Rows { get; } = rows;
+        /// <summary>Set for the column that lists the regions overriding the selected value.</summary>
+        public IReadOnlyList<RegionOverride>? Overrides { get; } = overrides;
         public string? Selected { get; internal set; }
     }
 
@@ -17,20 +21,27 @@ public sealed class ColumnState
     {
         Config = config;
         if (config.View?.Children is not { } top) return;
-        Columns.Add(new Column(config.Entry.Name, top));
+        Columns.Add(new Column(config.Entry.Name, "", top));
         // start where the work is: the datamodel
         if (top.FirstOrDefault(r => r.Key == "datamodel") is { } dm) Select(0, dm);
     }
 
     public OpenedConfig Config { get; }
     public List<Column> Columns { get; } = new();
+    /// <summary>For a generic config: the regions that override its values (null until it is computed).</summary>
+    public OverrideIndex? Overrides { get; private set; }
+
+    public string PathOf(Column c, ViewNode row) => c.Prefix == "" ? row.Key : c.Prefix + "/" + row.Key;
 
     public void Select(int column, ViewNode row)
     {
         if (column < 0 || column >= Columns.Count) return;
         Columns.RemoveRange(column + 1, Columns.Count - column - 1);
-        Columns[column].Selected = row.Key;
-        if (ViewTree.CanOpen(row)) Columns.Add(new Column(row.Key, ViewTree.Rows(row)));
+        var col = Columns[column];
+        col.Selected = row.Key;
+        var path = PathOf(col, row);
+        if (ViewTree.CanOpen(row)) Columns.Add(new Column(row.Key, path, ViewTree.Rows(row)));
+        else if (Overrides?.At(path) is { Count: > 0 } list) Columns.Add(new Column("Overrides", path, Array.Empty<ViewNode>(), list));
     }
 
     /// <summary>Opens the columns along a "/" separated path of keys; false when a key is not found (the rest is skipped).</summary>
@@ -38,6 +49,7 @@ public sealed class ColumnState
     {
         if (Columns.Count == 0) return false;
         Columns.RemoveRange(1, Columns.Count - 1);
+        Columns[0].Selected = null;
         foreach (var key in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             var col = Columns.Count - 1;
@@ -46,5 +58,13 @@ public sealed class ColumnState
             Select(col, row);
         }
         return true;
+    }
+
+    /// <summary>Hands over the computed overrides and reopens the current selection so its override column appears.</summary>
+    public void SetOverrides(OverrideIndex index)
+    {
+        Overrides = index;
+        var keys = Columns.Where(c => c.Overrides == null && c.Selected != null).Select(c => c.Selected!).ToList();
+        if (keys.Count > 0) OpenPath(string.Join("/", keys));
     }
 }

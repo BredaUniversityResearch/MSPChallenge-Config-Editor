@@ -39,7 +39,7 @@ public static class ConfigOpener
         try { (doc, source) = await set.LoadWithParentsAsync(entry.Path, ct); }
         catch (ParentProblemException e)
         {
-            return Failed(entry, e.Message, "parent_" + e.Code.ToString().ToLowerInvariant());
+            return Failed(entry, e.Message, "parent_" + e.Code.ToString().ToLowerInvariant(), ParentPath(e));
         }
         catch (JsonParseException e) { return Failed(entry, e.Message, "json_syntax"); }
 
@@ -75,7 +75,7 @@ public static class ConfigOpener
         try { pool = ParentChain.PoolOf(source, doc, entry.Path); }
         catch (ParentProblemException e)
         {
-            issues.Add(new Issue(IssueSeverity.Error, "parent_" + e.Code.ToString().ToLowerInvariant(), "", e.Message));
+            issues.Add(new Issue(IssueSeverity.Error, "parent_" + e.Code.ToString().ToLowerInvariant(), ParentPath(e), e.Message));
             return Plain(entry, doc, converted: false, kind: ConfigKind.Region);
         }
         var warnings = new List<string>();
@@ -108,10 +108,14 @@ public static class ConfigOpener
         ConvertedFromLegacy = converted,
     };
 
-    private static OpenedConfig Failed(FileEntry entry, string message, string code)
+    /// <summary>Where a parent problem lives: the parent field, or the metadata when the field is missing.</summary>
+    private static string ParentPath(ParentProblemException e) =>
+        e.Code == ParentProblemCode.Required ? "metadata" : "metadata/parent";
+
+    private static OpenedConfig Failed(FileEntry entry, string message, string code, string path = "")
     {
         var o = new OpenedConfig { Entry = entry, Kind = entry.Kind };
-        o.Issues.Add(new Issue(IssueSeverity.Error, code, "", message));
+        o.Issues.Add(new Issue(IssueSeverity.Error, code, path, message));
         return o;
     }
 
