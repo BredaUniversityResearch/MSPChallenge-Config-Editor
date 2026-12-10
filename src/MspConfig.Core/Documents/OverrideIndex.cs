@@ -8,8 +8,9 @@ public enum RegionValueKind { Inherited, Overridden, Redundant, Null }
 /// <summary>
 /// The value of one region at a generic field (RegionPath is the region file). Redundant: the region sets the same
 /// value as the generic (removed when the region is saved). Null: the region switches the value off.
+/// ViewPath: where the value sits in the region's own column view (null for inherited values).
 /// </summary>
-public sealed record RegionValue(string RegionPath, string RegionName, JNode? Value, RegionValueKind Kind);
+public sealed record RegionValue(string RegionPath, string RegionName, JNode? Value, RegionValueKind Kind, string? ViewPath = null);
 
 /// <summary>
 /// Which regions override which values of a generic config. Paths are "/" separated keys into the generic document
@@ -134,26 +135,26 @@ public sealed class OverrideIndex
         var rmeta = opened.Document.GetObject("datamodel")?.GetArray("meta")?.Items.OfType<JObject>().ToList() ?? new();
         foreach (var child in dm.Children)
         {
-            if (child.Key != "meta") { Walk(child, "datamodel/" + child.Key, null, region); continue; }
+            if (child.Key != "meta") { Walk(child, "datamodel/" + child.Key, null, region, "datamodel/" + child.Key); continue; }
             foreach (var layer in child.Children ?? new())
             {
                 if (!int.TryParse(layer.Key, out var j) || j >= rmeta.Count) continue;
                 if (!Php.IsSet(rmeta[j], "msp_config_generic_name")) continue;
                 if (!byName.TryGetValue(Php.Str(rmeta[j].Get("msp_config_generic_name")), out var gi)) continue;
                 layerIndex[gi] = j;
-                Walk(layer, "datamodel/meta/" + gi, gmeta[gi], region);
+                Walk(layer, "datamodel/meta/" + gi, gmeta[gi], region, "datamodel/meta/" + layer.Key);
             }
         }
     }
 
-    private void Walk(ViewNode n, string gpath, JObject? gLayer, FileEntry region)
+    private void Walk(ViewNode n, string gpath, JObject? gLayer, FileEntry region, string rpath)
     {
         if (n.Children == null)
         {
             if (n.Origin == Origin.Overridden)
-                Add(gpath, new RegionValue(region.Path, region.Name, n.Value, n.SameAsInherited ? RegionValueKind.Redundant : RegionValueKind.Overridden));
+                Add(gpath, new RegionValue(region.Path, region.Name, n.Value, n.SameAsInherited ? RegionValueKind.Redundant : RegionValueKind.Overridden, rpath));
             else if (n.Origin == Origin.None)
-                Add(gpath, new RegionValue(region.Path, region.Name, null, RegionValueKind.Null));
+                Add(gpath, new RegionValue(region.Path, region.Name, null, RegionValueKind.Null, rpath));
             return;
         }
         var info = n.Key == "layer_info_properties" ? gLayer?.GetArray("layer_info_properties") : null;
@@ -167,7 +168,7 @@ public sealed class OverrideIndex
                 if (gi < 0) continue;
                 key = gi.ToString();
             }
-            Walk(c, gpath + "/" + key, gLayer, region);
+            Walk(c, gpath + "/" + key, gLayer, region, rpath + "/" + c.Key);
         }
     }
 }

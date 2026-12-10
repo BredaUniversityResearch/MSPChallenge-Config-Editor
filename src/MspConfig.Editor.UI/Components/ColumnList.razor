@@ -20,12 +20,13 @@
         {
             @foreach (var o in list)
             {
-                <div class="row" title="@o.RegionPath">
+                <div class="row @(Linked(o) ? "nav" : "")" title="@(Linked(o) ? "Open " + o.RegionPath + " at this value" : o.RegionPath)" @onclick="() => OnOpenRegion.InvokeAsync(o)">
                     <span class="cap">@o.RegionName</span>
                     @if (o.Kind == RegionValueKind.Overridden) { <span class="chip c-over" title="The region sets its own value">overridden</span> }
                     else if (o.Kind == RegionValueKind.Null) { <span class="chip c-none" title="The region switches the generic value off">none</span> }
                     @if (o.Kind == RegionValueKind.Null) { <span class="val null">NULL</span> }
                     else { <span class="val @ValueClass(o.Value)">@ViewTree.Summary(o.Value)</span> }
+                    @if (Linked(o)) { <span class="arrow">›</span> }
                 </div>
             }
         }
@@ -72,6 +73,7 @@
     [Parameter] public OverrideIndex? Overrides { get; set; }
     [Parameter] public EventCallback<ViewNode> OnSelect { get; set; }
     [Parameter] public EventCallback<ViewNode> OnShowRegions { get; set; }
+    [Parameter] public EventCallback<RegionValue> OnOpenRegion { get; set; }
 
     private List<ViewNode> Visible = new();
     private List<ViewNode> Scriban = new();
@@ -98,6 +100,10 @@
 
     private static bool Unchanged(ViewNode r) =>
         r.Origin == Origin.Generic || r.Origin == Origin.Container && r.OverrideCount == 0;
+
+    /// <summary>An object or list set by the region itself: its value is only readable in the region file, so link to it.</summary>
+    private static bool Linked(RegionValue o) =>
+        o.ViewPath != null && o.Kind == RegionValueKind.Overridden && o.Value is JObject { Count: > 0 } or JArray { Count: > 0 };
 
     private bool HasOwn(ViewNode row) =>
         Overrides?.At(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true;

@@ -216,6 +216,9 @@ public class OverrideIndexTests
         Assert.Equal("polygon", ((JString)inherited[0].Value!).Value);
         // the info property p2 is found by name in the region (it is the first there, the second in the generic)
         Assert.Equal(9, int.Parse(((JNumber)idx.ValuesAt("datamodel/meta/0/layer_info_properties/1/x").First(x => x.RegionName == "r").Value!).Raw));
+        // the value can be found in the region's own view (the merged list keeps p2 at index 1)
+        Assert.Equal("datamodel/meta/0/layer_info_properties/1/x", idx.ValuesAt("datamodel/meta/0/layer_info_properties/1/x").First(x => x.RegionName == "r").ViewPath);
+        Assert.Null(inherited[0].ViewPath);
         // a layer the region does not have gives no row
         Assert.DoesNotContain(idx.ValuesAt("datamodel/meta/2/layer_geotype"), x => x.RegionName == "r3");
     }

@@ -41,6 +41,7 @@ public sealed class WorkspaceService
     /// <summary>Progress text while the regions are checked for overrides of the open generic.</summary>
     public string? OverridesStatus { get; private set; }
     private int _openVersion;
+    private string? _pendingPath;
 
     public bool IsExpanded(Workspace w, string folderPath) => !_collapsed.Contains(w.Label + "\n" + folderPath);
 
@@ -51,8 +52,16 @@ public sealed class WorkspaceService
         Changed?.Invoke();
     }
 
+    /// <summary>Selects a file and opens its columns along a path ("/" separated keys) once it is loaded.</summary>
+    public void SelectAt(Workspace w, FileEntry file, string path)
+    {
+        Select(w, file);
+        _pendingPath = path;
+    }
+
     public void Select(Workspace w, FileEntry? file)
     {
+        _pendingPath = null;
         SelectedWorkspace = w;
         SelectedFile = file;
         Current = null;
@@ -77,6 +86,7 @@ public sealed class WorkspaceService
         if (version != _openVersion) return; // another file was selected meanwhile
         Current = opened;
         Columns = new ColumnState(opened);
+        if (_pendingPath != null) { Columns.OpenPath(_pendingPath); _pendingPath = null; }
         Opening = false;
         OverridesStatus = null;
         Changed?.Invoke();
