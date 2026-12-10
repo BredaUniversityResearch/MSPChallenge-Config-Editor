@@ -66,4 +66,28 @@ public static class ViewTree
     };
 
     public static bool IsScribanKey(string key) => key.StartsWith("//scriban_", StringComparison.Ordinal);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JNode, object> ScribanCache = new();
+    private static readonly object Yes = new(), No = new();
+
+    /// <summary>True when a //scriban_ key sits anywhere below the node (its own key does not count).</summary>
+    public static bool HasScribanBelow(ViewNode n)
+    {
+        if (n.Value != null) return Contains(n.Value);
+        return n.Children?.Any(c => IsScribanKey(c.Key) || HasScribanBelow(c)) == true;
+    }
+
+    private static bool Contains(JNode v)
+    {
+        if (v is not (JObject or JArray)) return false;
+        if (ScribanCache.TryGetValue(v, out var known)) return known == Yes;
+        var found = v switch
+        {
+            JObject o => o.Items.Any(kv => IsScribanKey(kv.Key) || Contains(kv.Value)),
+            JArray a => a.Items.Any(Contains),
+            _ => false,
+        };
+        ScribanCache.Add(v, found ? Yes : No);
+        return found;
+    }
 }

@@ -161,3 +161,16 @@ public class LabelGoldenTests(ITestOutputHelper output)
         Assert.True(checkedLeaves > 0);
     }
 }
+
+public class ScribanChipTests
+{
+    [Fact]
+    public void HasScribanBelow_finds_deep_keys_and_ignores_the_own_key()
+    {
+        var doc = P("""{"a":{"b":[{"//scriban_x":1}]},"c":{"d":1},"//scriban_y":2}""");
+        var root = ViewTree.Root(doc);
+        Assert.True(ViewTree.HasScribanBelow(root.Children!.First(n => n.Key == "a")));
+        Assert.False(ViewTree.HasScribanBelow(root.Children!.First(n => n.Key == "c")));
+        Assert.False(ViewTree.HasScribanBelow(root.Children!.First(n => n.Key == "//scriban_y")));
+    }
+}

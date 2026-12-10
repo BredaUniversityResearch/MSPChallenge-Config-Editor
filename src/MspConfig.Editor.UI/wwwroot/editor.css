@@ -60,3 +60,4 @@ table.issues td { padding: 4px 8px; border-bottom: 1px solid #e6e9ee; vertical-a
 table.issues tr { cursor: pointer; } table.issues tr:hover { background: #eef1f5; }
 .sev { font-size: 11px; padding: 0 6px; border-radius: 8px; }
 tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { background: #fff0cc; color: #8a5a00; } tr.info .sev { background: #e6f0ff; color: #1a4fa0; }
+.chip.c-scriban { background: #e0f6f6; color: #0b6a6a; }

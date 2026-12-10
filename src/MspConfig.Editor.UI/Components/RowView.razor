@@ -1,6 +1,7 @@
 <div class="row @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
     <span class="cap">@ViewTree.Caption(Row)</span>
     <Chip Node="Row" Show="ShowLabels" GenericName="GenericName" />
+    @if (ViewTree.HasScribanBelow(Row)) { <span class="chip c-scriban" title="Contains Scriban fields (//scriban_...) below this row">scriban</span> }
     @if (Row.Origin == Origin.None)
     {
         <span class="val null">NULL</span>
