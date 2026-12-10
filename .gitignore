@@ -16,3 +16,4 @@ tests/golden/
 .golden-work/
 .golden-git-error.txt
 src/MspConfig.Server/wwwroot/
+.env

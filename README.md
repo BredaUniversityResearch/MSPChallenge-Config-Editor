@@ -16,7 +16,8 @@ composer and a Bash (Git Bash, WSL, Linux). Then run `dotnet test --filter Golde
 
 ## Running the editor (M2)
 
-    MSP_CONFIG_DIR=/path/to/configs docker compose up --build      # then http://localhost:8080
+    pwsh ./run.ps1          # asks for the settings, writes .env, starts docker compose (-Reconfigure, -Build, -Down)
+    # or without the script: MSP_CONFIG_DIR=/path/to/configs docker compose up --build   (all settings: .env.example)
 
 Every sub folder of `MSP_CONFIG_DIR` is a root. See `docs/m2-folder-store.md` for the folder service, the stores, safety
 notes and the manual test list. Projects: `src/MspConfig.Core` (no I/O), `MspConfig.Stores` (directory and HTTP stores),

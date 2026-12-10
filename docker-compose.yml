@@ -1,11 +1,14 @@
-# Local test setup. The installer (setup/install.ps1, later) writes the real one.
+# Every setting is an env var (or a line in .env, written by run.ps1) with a default.
 services:
   editor:
+    image: ${MSP_IMAGE:-docker-hub.mspchallenge.info/cradlewebmaster/msp-challenge-config-editor:latest}
     build: .
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:${MSP_PORT:-8080}:8080"
+      - "${MSP_BIND:-127.0.0.1}:${MSP_PORT:-8080}:8080"
     volumes:
       - "${MSP_CONFIG_DIR:-./configs}:/data"
-    # user: "1000:1000"     # Linux: write files as yourself
-    # environment:
-    #   MSP_READ_ONLY: "true"
+    # 0:0 = root (fine on Windows/macOS); on Linux use your own ids so files stay yours
+    user: "${MSP_UID:-0}:${MSP_GID:-0}"
+    environment:
+      MSP_READ_ONLY: "${MSP_READ_ONLY:-false}"
