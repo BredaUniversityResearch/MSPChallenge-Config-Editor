@@ -5,7 +5,18 @@
 @inject HttpClient Http
 
 <div class="app">
+  <div class="side-wrap @(_sideOpen ? "open" : "collapsed")">
+    @if (!_sideOpen)
+    {
+        <div class="side-strip">
+            <button class="collapse" @onclick="ToggleSide" title="Show the file panel">&gt;</button>
+            <span class="side-label">Files@(Service.SelectedFile != null ? " › " + Service.SelectedFile.Name : "")</span>
+        </div>
+    }
     <aside class="side">
+        <div class="side-head">
+            <button class="collapse" @onclick="ToggleSide" title="Collapse the file panel">&lt;</button>
+        </div>
         <div class="toolbar">
             @if (_serverRoots.Count > 0)
             {
@@ -38,6 +49,7 @@
             <p class="muted">Open a folder to see its configs.</p>
         }
     </aside>
+  </div>
     <main class="main">
         <ConfigPane />
     </main>
@@ -46,6 +58,9 @@
 @code {
     private List<MspConfig.Stores.RootInfo> _serverRoots = new();
     private bool _fsa;
+    private bool _sideOpen = true;
+
+    private void ToggleSide() => _sideOpen = !_sideOpen;
     private string? _serverMessage, _pickMessage;
 
     protected override async Task OnInitializedAsync()
