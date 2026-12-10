@@ -40,7 +40,16 @@ public static class ServerApp
 
         // The Blazor client (published output copied into wwwroot): any file type, index.html for unknown routes.
         app.UseDefaultFiles();
-        app.UseStaticFiles(new StaticFileOptions { ServeUnknownFileTypes = true });
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            ServeUnknownFileTypes = true,
+            // css/js/html are not fingerprinted: always revalidate (cheap, ETag) so a new image is not shown with old styles
+            OnPrepareResponse = ctx =>
+            {
+                if (!ctx.Context.Request.Path.StartsWithSegments("/_framework"))
+                    ctx.Context.Response.Headers.CacheControl = "no-cache";
+            },
+        });
         app.MapFallbackToFile("index.html");
         return app;
     }
