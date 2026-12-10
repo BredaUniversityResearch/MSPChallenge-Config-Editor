@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject WorkspaceService Service
+@inject IJSRuntime Js
 
 @if (Service.SelectedWorkspace == null) { return; }
 @{
@@ -7,7 +8,7 @@
     var file = Service.SelectedFile;
     var cur = Service.Current;
 }
-<div class="pane">
+<div class="pane" @ref="_pane">
     @if (file != null)
     {
         <div class="pane-head">
@@ -15,6 +16,7 @@
             @if (cur is { ShowLabels: true } && cur.Chain.Count > 0) { <span class="muted">generic: @string.Join(" → ", cur.Chain)</span> }
             @if (cur is { ShowLabels: true } && _tab == "columns")
             {
+                <label class="switch" title="When the columns do not fit, fold the first ones into narrow strips (hover or click a strip to open it)"><input type="checkbox" @bind="_fold" /> fold columns</label>
                 <label class="switch" title="Show only the values that the region sets itself"><input type="checkbox" @bind="_hideGeneric" /> hide generic values</label>
             }
             @if (Service.OverridesStatus != null) { <span class="muted">@Service.OverridesStatus</span> }
@@ -45,8 +47,9 @@
             @for (var c = 0; c < cols.Columns.Count; c++)
             {
                 var index = c;
+                var folds = _fold ? FoldCount(cols.Columns.Count) : 0;
                 <ColumnList Column="cols.Columns[index]" ShowLabels="cur.ShowLabels" GenericName="@cur.Chain.LastOrDefault()"
-                            HideGeneric="_hideGeneric" Overrides="cols.Overrides"
+                            HideGeneric="_hideGeneric" Folded="index < folds" Pinned="_pinned == index" OnTogglePin="() => TogglePin(index)" Overrides="cols.Overrides"
                             OnSelect="row => Select(index, row)" />
             }
         </div>
@@ -60,6 +63,49 @@
 @code {
     private string _tab = "columns";
     private bool _hideGeneric;
+    private bool _fold = true;
+    private int? _pinned;
+
+    // must match .col / .col.folded in editor.css
+    private const int ColWidth = 360, StripWidth = 40;
+    private int _width;
+    private ElementReference _pane;
+    private string? _watchedId;
+    private IJSObjectReference? _module, _watch;
+    private DotNetObjectReference<ConfigPane>? _self;
+
+    /// <summary>How many of the first columns have to fold so that the rest fits; the last one never folds.</summary>
+    private int FoldCount(int columns)
+    {
+        if (_width <= 0 || columns * ColWidth <= _width) return 0;
+        var k = (int)Math.Ceiling((double)(columns * ColWidth - _width) / (ColWidth - StripWidth));
+        return Math.Min(k, columns - 1);
+    }
+
+    private void TogglePin(int index) => _pinned = _pinned == index ? null : index;
+
+    [JSInvokable]
+    public void SetWidth(int width)
+    {
+        if (width == _width) return;
+        _width = width;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Service.SelectedWorkspace == null || _pane.Id == null || _pane.Id == _watchedId) return;
+        try
+        {
+            _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/MspConfig.Editor.UI/layout.js");
+            if (_watch != null) { await _watch.InvokeVoidAsync("dispose"); await _watch.DisposeAsync(); }
+            _self ??= DotNetObjectReference.Create(this);
+            _watch = await _module.InvokeAsync<IJSObjectReference>("watchWidth", _pane, _self);
+            _watchedId = _pane.Id;
+        }
+        catch (JSException) { /* no folding without the script; columns just scroll */ }
+        catch (InvalidOperationException) { }
+    }
 
     protected override void OnInitialized() => Service.Changed += OnChanged;
 
@@ -67,6 +113,7 @@
 
     private void Select(int column, ViewNode row)
     {
+        _pinned = null;
         Service.Columns?.Select(column, row);
         StateHasChanged();
     }
@@ -78,5 +125,9 @@
         _tab = "columns";
     }
 
-    public void Dispose() => Service.Changed -= OnChanged;
+    public void Dispose()
+    {
+        Service.Changed -= OnChanged;
+        _self?.Dispose();
+    }
 }

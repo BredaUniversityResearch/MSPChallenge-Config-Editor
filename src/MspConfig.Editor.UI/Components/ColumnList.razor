@@ -1,5 +1,10 @@
-<div class="col">
-    <div class="col-title">@Column.Title</div>
+<div class="col @(Folded ? "folded" : "") @(Folded && Pinned ? "pinned" : "")">
+  @if (Folded)
+  {
+    <div class="col-strip" @onclick="OnTogglePin" title="@Column.Title (click to keep open)"><span>@Column.Title@(Column.Selected != null ? " › " + Column.Selected : "")</span></div>
+  }
+  <div class="col-body">
+    <div class="col-title" @onclick="OnTogglePin" title="@(Folded ? "Click to fold again" : null)">@Column.Title</div>
     <div class="col-rows">
         @if (Column.Overrides is { } list)
         {
@@ -40,12 +45,17 @@
             }
         }
     </div>
+  </div>
 </div>
 
 @code {
     [Parameter, EditorRequired] public ColumnState.Column Column { get; set; } = null!;
     [Parameter] public bool ShowLabels { get; set; }
     [Parameter] public bool HideGeneric { get; set; }
+    /// <summary>Folded columns show as a narrow strip; hovering or clicking it opens the column over the next ones.</summary>
+    [Parameter] public bool Folded { get; set; }
+    [Parameter] public bool Pinned { get; set; }
+    [Parameter] public EventCallback OnTogglePin { get; set; }
     [Parameter] public string? GenericName { get; set; }
     [Parameter] public OverrideIndex? Overrides { get; set; }
     [Parameter] public EventCallback<ViewNode> OnSelect { get; set; }
