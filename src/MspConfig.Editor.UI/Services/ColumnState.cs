@@ -6,14 +6,14 @@ namespace MspConfig.Editor.UI.Services;
 /// <summary>The open columns of one config: selecting a row opens its content in the next column and drops the later ones.</summary>
 public sealed class ColumnState
 {
-    public sealed class Column(string title, string prefix, IReadOnlyList<ViewNode> rows, IReadOnlyList<RegionOverride>? overrides = null)
+    public sealed class Column(string title, string prefix, IReadOnlyList<ViewNode> rows, IReadOnlyList<RegionValue>? overrides = null)
     {
         public string Title { get; } = title;
         /// <summary>The path of the node this column opens ("" for the first column).</summary>
         public string Prefix { get; } = prefix;
         public IReadOnlyList<ViewNode> Rows { get; } = rows;
-        /// <summary>Set for the column that lists the regions overriding the selected value.</summary>
-        public IReadOnlyList<RegionOverride>? Overrides { get; } = overrides;
+        /// <summary>Set for the column that lists the value of every region at the selected generic field.</summary>
+        public IReadOnlyList<RegionValue>? Overrides { get; } = overrides;
         public string? Selected { get; internal set; }
     }
 
@@ -41,7 +41,7 @@ public sealed class ColumnState
         col.Selected = row.Key;
         var path = PathOf(col, row);
         if (ViewTree.CanOpen(row)) Columns.Add(new Column(row.Key, path, ViewTree.Rows(row)));
-        else if (Overrides?.At(path) is { Count: > 0 } list) Columns.Add(new Column("Overrides", path, Array.Empty<ViewNode>(), list));
+        else if (Overrides?.At(path) is { Count: > 0 }) Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
     }
 
     /// <summary>Opens the columns along a "/" separated path of keys; false when a key is not found (the rest is skipped).</summary>

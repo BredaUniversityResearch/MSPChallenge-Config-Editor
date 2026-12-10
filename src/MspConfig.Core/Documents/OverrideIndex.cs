@@ -3,8 +3,13 @@ using MspConfig.Core.Merge;
 
 namespace MspConfig.Core.Documents;
 
-/// <summary>One region value that replaces a generic value (RegionPath is the region file).</summary>
-public sealed record RegionOverride(string RegionPath, string RegionName, JNode? Value, bool IsNull, JNode? GenericValue);
+public enum RegionValueKind { Inherited, Overridden, Redundant, Null }
+
+/// <summary>
+/// The value of one region at a generic field (RegionPath is the region file). Redundant: the region sets the same
+/// value as the generic (removed when the region is saved). Null: the region switches the value off.
+/// </summary>
+public sealed record RegionValue(string RegionPath, string RegionName, JNode? Value, RegionValueKind Kind);
 
 /// <summary>
 /// Which regions override which values of a generic config. Paths are "/" separated keys into the generic document
@@ -12,26 +17,83 @@ public sealed record RegionOverride(string RegionPath, string RegionName, JNode?
 /// </summary>
 public sealed class OverrideIndex
 {
-    private readonly Dictionary<string, List<RegionOverride>> _at = new(StringComparer.Ordinal);
+    private sealed record RegionData(FileEntry Entry, JObject Final, Dictionary<int, int> LayerIndex);
+
+    private readonly Dictionary<string, List<RegionValue>> _at = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _below = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _redundantBelow = new(StringComparer.Ordinal);
+    private readonly List<RegionData> _regions = new();
+    private List<JObject> _gmeta = new();
 
     public int RegionsChecked { get; private set; }
 
-    public IReadOnlyList<RegionOverride> At(string path) =>
-        _at.TryGetValue(path, out var l) ? l : Array.Empty<RegionOverride>();
+    /// <summary>The regions that set something at this path (overridden, null or redundant).</summary>
+    public IReadOnlyList<RegionValue> At(string path) =>
+        _at.TryGetValue(path, out var l) ? l : Array.Empty<RegionValue>();
 
-    /// <summary>Overrides at this path or anywhere below it.</summary>
+    /// <summary>Real overrides (not redundant ones) at this path or anywhere below it.</summary>
     public int CountBelow(string path) => _below.GetValueOrDefault(path);
 
-    private void Add(string path, RegionOverride o)
+    /// <summary>Region values equal to the generic, at this path or below.</summary>
+    public int RedundantBelow(string path) => _redundantBelow.GetValueOrDefault(path);
+
+    /// <summary>Every region that has this field, ordered by the path of its file; the ones that do not set it inherit.</summary>
+    public IReadOnlyList<RegionValue> ValuesAt(string path)
+    {
+        var own = At(path).ToDictionary(o => o.RegionPath, StringComparer.Ordinal);
+        var list = new List<RegionValue>();
+        foreach (var r in _regions.OrderBy(r => r.Entry.Path, StringComparer.Ordinal))
+        {
+            if (own.TryGetValue(r.Entry.Path, out var o)) list.Add(o);
+            else if (ValueIn(r, path) is { } v) list.Add(new RegionValue(r.Entry.Path, r.Entry.Name, v, RegionValueKind.Inherited));
+        }
+        return list;
+    }
+
+    /// <summary>The value of a generic path in the final config of a region (layers and info properties are translated).</summary>
+    private JNode? ValueIn(RegionData r, string gpath)
+    {
+        var parts = gpath.Split('/');
+        JObject? gLayer = null;
+        if (parts.Length >= 3 && parts[0] == "datamodel" && parts[1] == "meta")
+        {
+            if (!int.TryParse(parts[2], out var gi) || gi >= _gmeta.Count || !r.LayerIndex.TryGetValue(gi, out var j)) return null;
+            gLayer = _gmeta[gi];
+            parts[2] = j.ToString();
+        }
+        JNode? cur = r.Final;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i];
+            if (gLayer != null && i == 4 && parts[3] == "layer_info_properties" && int.TryParse(part, out var k))
+            {
+                // info properties are matched by property name
+                var name = LayerReferences.PropertyName(gLayer.GetArray("layer_info_properties")?.Items.ElementAtOrDefault(k));
+                var mine = (cur as JArray)?.Items.FindIndex(x => LayerReferences.PropertyName(x) == name) ?? -1;
+                if (mine < 0) return null;
+                part = mine.ToString();
+            }
+            cur = cur switch
+            {
+                JObject o => o.Get(part),
+                JArray a when int.TryParse(part, out var n) && n >= 0 && n < a.Count => a.Items[n],
+                _ => null,
+            };
+            if (cur == null) return null;
+        }
+        return cur;
+    }
+
+    private void Add(string path, RegionValue o)
     {
         if (!_at.TryGetValue(path, out var l)) _at[path] = l = new();
         l.Add(o);
+        var counts = o.Kind == RegionValueKind.Redundant ? _redundantBelow : _below;
         var p = "";
         foreach (var part in path.Split('/'))
         {
             p = p == "" ? part : p + "/" + part;
-            _below[p] = _below.GetValueOrDefault(p) + 1;
+            counts[p] = counts.GetValueOrDefault(p) + 1;
         }
     }
 
@@ -41,6 +103,7 @@ public sealed class OverrideIndex
         var index = new OverrideIndex();
         var regions = set.UsedBy(generic.Name).Where(e => e.Kind == ConfigKind.Region).ToList();
         var gmeta = genericDoc.GetObject("datamodel")?.GetArray("meta")?.Items.OfType<JObject>().ToList() ?? new();
+        index._gmeta = gmeta;
         var byName = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < gmeta.Count; i++)
             if (Php.IsSet(gmeta[i], "msp_config_generic_name")) byName.TryAdd(Php.Str(gmeta[i].Get("msp_config_generic_name")), i);
@@ -65,6 +128,8 @@ public sealed class OverrideIndex
     {
         var dm = opened.View!.Find("datamodel");
         if (dm?.Children == null) return;
+        var layerIndex = new Dictionary<int, int>();
+        _regions.Add(new RegionData(region, opened.Final, layerIndex));
         var rmeta = opened.Document.GetObject("datamodel")?.GetArray("meta")?.Items.OfType<JObject>().ToList() ?? new();
         foreach (var child in dm.Children)
         {
@@ -74,6 +139,7 @@ public sealed class OverrideIndex
                 if (!int.TryParse(layer.Key, out var j) || j >= rmeta.Count) continue;
                 if (!Php.IsSet(rmeta[j], "msp_config_generic_name")) continue;
                 if (!byName.TryGetValue(Php.Str(rmeta[j].Get("msp_config_generic_name")), out var gi)) continue;
+                layerIndex[gi] = j;
                 Walk(layer, "datamodel/meta/" + gi, gmeta[gi], region);
             }
         }
@@ -83,10 +149,10 @@ public sealed class OverrideIndex
     {
         if (n.Children == null)
         {
-            if (n.Origin == Origin.Overridden && !n.SameAsInherited)
-                Add(gpath, new RegionOverride(region.Path, region.Name, n.Value, false, n.Inherited));
+            if (n.Origin == Origin.Overridden)
+                Add(gpath, new RegionValue(region.Path, region.Name, n.Value, n.SameAsInherited ? RegionValueKind.Redundant : RegionValueKind.Overridden));
             else if (n.Origin == Origin.None)
-                Add(gpath, new RegionOverride(region.Path, region.Name, null, true, n.Inherited));
+                Add(gpath, new RegionValue(region.Path, region.Name, null, RegionValueKind.Null));
             return;
         }
         var info = n.Key == "layer_info_properties" ? gLayer?.GetArray("layer_info_properties") : null;

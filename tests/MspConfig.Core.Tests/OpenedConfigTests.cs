@@ -169,9 +169,11 @@ public class OverrideIndexTests
 {
     private const string Region2 = """{"metadata":{"parent":"gen","region":"r2"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_name":"A_2","layer_short":"other"}]}}""";
 
+    private const string Region3 = """{"metadata":{"parent":"gen","region":"r3"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_name":"A_3","layer_short":"a"}]}}""";
+
     private static async Task<OverrideIndex> Index()
     {
-        var store = new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", Region).Add("r2.json", Region2);
+        var store = new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", Region).Add("r2.json", Region2).Add("r3.json", Region3);
         var set = new ConfigSet(store);
         await set.ScanAsync();
         await set.ClassifyAllAsync();
@@ -183,11 +185,11 @@ public class OverrideIndexTests
     public async Task Regions_that_override_a_value_are_listed_for_it()
     {
         var idx = await Index();
-        Assert.Equal(2, idx.RegionsChecked);
+        Assert.Equal(3, idx.RegionsChecked);
         var at = idx.At("datamodel/meta/0/layer_short");
-        Assert.Equal(new[] { "r", "r2" }, at.Select(o => o.RegionName).OrderBy(x => x).ToArray());
+        Assert.Equal(new[] { "r", "r2" }, at.Where(o => o.Kind == RegionValueKind.Overridden).Select(o => o.RegionName).OrderBy(x => x).ToArray());
         Assert.Equal("other", ((JString)at.First(o => o.RegionName == "r2").Value!).Value);
-        Assert.Equal("a", ((JString)at[0].GenericValue!).Value);
+        Assert.Equal(RegionValueKind.Redundant, at.First(o => o.RegionName == "r3").Kind);
     }
 
     [Fact]
@@ -197,6 +199,25 @@ public class OverrideIndexTests
         Assert.Single(idx.At("datamodel/meta/0/layer_info_properties/1/x"));
         Assert.Equal(3, idx.CountBelow("datamodel/meta/0"));
         Assert.Equal(0, idx.CountBelow("datamodel/meta/1"));
+        // r3 layer_short and the property_name that r repeats for p2
+        Assert.Equal(2, idx.RedundantBelow("datamodel/meta/0"));
+    }
+
+    [Fact]
+    public async Task Region_values_list_every_region_in_file_order_and_inherit_what_they_do_not_set()
+    {
+        var idx = await Index();
+        var v = idx.ValuesAt("datamodel/meta/0/layer_short");
+        Assert.Equal(new[] { "r.json", "r2.json", "r3.json" }, v.Select(x => x.RegionPath).ToArray());
+        Assert.Equal(new[] { RegionValueKind.Overridden, RegionValueKind.Overridden, RegionValueKind.Redundant }, v.Select(x => x.Kind).ToArray());
+        var inherited = idx.ValuesAt("datamodel/meta/0/layer_geotype");
+        Assert.Equal(3, inherited.Count);
+        Assert.All(inherited, x => Assert.Equal(RegionValueKind.Inherited, x.Kind));
+        Assert.Equal("polygon", ((JString)inherited[0].Value!).Value);
+        // the info property p2 is found by name in the region (it is the first there, the second in the generic)
+        Assert.Equal(9, int.Parse(((JNumber)idx.ValuesAt("datamodel/meta/0/layer_info_properties/1/x").First(x => x.RegionName == "r").Value!).Raw));
+        // a layer the region does not have gives no row
+        Assert.DoesNotContain(idx.ValuesAt("datamodel/meta/2/layer_geotype"), x => x.RegionName == "r3");
     }
 
     [Fact]

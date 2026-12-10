@@ -21,7 +21,7 @@
     private string Text => Node.Origin switch
     {
         Origin.Generic => "generic",
-        Origin.Overridden => Node.SameAsInherited ? "= generic" : "overridden",
+        Origin.Overridden => Node.SameAsInherited ? "redundant" : "overridden",
         Origin.Region => "region",
         Origin.None => "none",
         _ => Node.OverrideCount > 0 ? Node.OverrideCount + " changed" : "generic",
@@ -30,7 +30,7 @@
     private string Tip => Node.Origin switch
     {
         Origin.Generic => "Comes from the generic config" + (GenericName != null ? " " + GenericName : ""),
-        Origin.Overridden => Node.SameAsInherited ? "Set in the region, but equal to the generic value" : "Set in the region; the generic has another value",
+        Origin.Overridden => Node.SameAsInherited ? "Set in the region, but equal to the generic value: redundant, removed when the region is saved" : "Set in the region; the generic has another value",
         Origin.Region => "Only in the region config",
         Origin.None => "Set to null in the region: the generic value is switched off",
         _ => Node.OverrideCount > 0 ? "Contains values that are not from the generic" : "Everything in here comes from the generic",
