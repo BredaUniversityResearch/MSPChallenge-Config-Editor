@@ -1,5 +1,6 @@
 @inject WorkspaceService Service
 @inject IJSRuntime Js
+@inject SchemaService Schema
 @using System.Text.RegularExpressions
 <div class="row @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
     <span class="cap">@ViewTree.Caption(Row)</span>
@@ -17,14 +18,29 @@
     }
     @if (Inline)
     {
-        @if (_kind == Kind.Bool)
+        @if (Control == Ctl.Select)
+        {
+            <select class="inline-edit" title="@FieldTip" @onchange="OnSelect">
+                @if (Row.Origin == Origin.None) { <option value="" selected></option> }
+                @foreach (var o in Options) { <option value="@o" selected="@(o == Initial && Row.Origin != Origin.None)">@o</option> }
+            </select>
+        }
+        else if (Control == Ctl.Flag)
+        {
+            <input type="checkbox" class="inline-check" title="@FieldTip" checked="@(Initial == "1")" @onchange="OnFlag" />
+        }
+        else if (Control == Ctl.Bool)
         {
             <input type="checkbox" class="inline-check" checked="@(Row.Value is JBool { Value: true })" @onchange="OnBool" />
         }
         else
         {
             <input class="inline-edit @(_bad ? "bad" : "")" value="@Initial" placeholder="@(Row.Origin == Origin.None ? "set a value" : "")"
-                   title="@(_bad ? "Not a valid number" : _error)" @onchange="OnText" />
+                   title="@(_bad ? _badWhy : _error ?? FieldTip)" @onchange="OnText" />
+            @if (Control == Ctl.Color)
+            {
+                <input type="color" class="inline-color" value="@ColorHex" title="Pick a colour (the alpha part is kept)" @onchange="OnColor" />
+            }
         }
     }
     else if (Row.Origin != Origin.None)
@@ -71,9 +87,34 @@
 
     private enum Kind { String, Number, Bool }
     private static readonly Regex NumberRx = new(@"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$", RegexOptions.Compiled);
+    private enum Ctl { Text, Bool, Select, Flag, Color }
+    private static readonly Regex HexRx = new("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", RegexOptions.Compiled);
+    private FieldInfo? _field;
+    private string? _badWhy;
     private bool _menu, _bad;
     private double _x, _y;
     private string? _error;
+
+    protected override void OnParametersSet() => _field = Path != null ? Schema.Lookup(Path) : null;
+
+    // what the schema knows about the field picks the control; without it the value's own type does
+    private Ctl Control =>
+        _field?.Enum is { Count: > 0 } ? Ctl.Select
+        : _field?.IsFlag == true && _kind == Kind.Number ? Ctl.Flag
+        : _field?.IsColor == true && _kind == Kind.String ? Ctl.Color
+        : _kind == Kind.Bool ? Ctl.Bool : Ctl.Text;
+    private string? FieldTip => _field?.Description;
+    private IEnumerable<string> Options
+    {
+        get
+        {
+            var list = _field!.Enum!.Select(EnumText).ToList();
+            if (Row.Origin != Origin.None && !list.Contains(Initial)) list.Insert(0, Initial); // a value the schema does not list stays visible
+            return list;
+        }
+    }
+    private static string EnumText(JNode n) => n switch { JString s => s.Value, JNumber x => x.Raw, JBool b => b.Value ? "true" : "false", _ => n.ToString() };
+    private string ColorHex => HexRx.IsMatch(Initial) ? Initial[..7].ToLowerInvariant() : "#000000";
 
     private bool IsLeaf => Row.Children == null && Row.Value is not (JObject or JArray);
     // an inline field for single values of a region that can be saved; other rows only show the value
@@ -98,14 +139,53 @@
     private void OnText(ChangeEventArgs e)
     {
         var text = e.Value?.ToString() ?? string.Empty;
-        _bad = false;
+        _bad = false; _badWhy = null;
         if (Row.Origin == Origin.None && text == "") return; // nothing typed yet
         if (_kind == Kind.Number)
         {
-            if (!NumberRx.IsMatch(text.Trim())) { _bad = true; return; }
+            if (!NumberRx.IsMatch(text.Trim())) { Bad("Not a valid number"); return; }
+            if (OutOfRange(text.Trim()) is { } range) { Bad(range); return; }
             Run(s => s.Set(Path!, new JNumber(text.Trim())));
         }
-        else Run(s => s.Set(Path!, new JString(text)));
+        else
+        {
+            if (_field?.Pattern is { } pattern && !PatternOk(pattern, text)) { Bad("Does not match the format " + pattern); return; }
+            Run(s => s.Set(Path!, new JString(text)));
+        }
+    }
+
+    private void Bad(string why) { _bad = true; _badWhy = why; }
+
+    private static bool PatternOk(string pattern, string text)
+    {
+        try { return Regex.IsMatch(text, pattern, RegexOptions.None, TimeSpan.FromMilliseconds(50)); }
+        catch (ArgumentException) { return true; } // a pattern .NET cannot read must not block editing
+        catch (RegexMatchTimeoutException) { return true; }
+    }
+
+    private string? OutOfRange(string number)
+    {
+        if (!double.TryParse(number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)) return null;
+        if (_field?.Minimum is { } min && d < min) return "Must be at least " + min.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (_field?.Maximum is { } max && d > max) return "Must be at most " + max.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return null;
+    }
+
+    private void OnSelect(ChangeEventArgs e)
+    {
+        var text = e.Value?.ToString() ?? string.Empty;
+        if (text == "") return;
+        var hit = _field!.Enum!.FirstOrDefault(n => EnumText(n) == text);
+        Run(s => s.Set(Path!, hit?.DeepClone() ?? new JString(text)));
+    }
+
+    private void OnFlag(ChangeEventArgs e) => Run(s => s.Set(Path!, new JNumber(e.Value is true ? "1" : "0")));
+
+    private void OnColor(ChangeEventArgs e)
+    {
+        var picked = (e.Value?.ToString() ?? "#000000").ToUpperInvariant();
+        var alpha = HexRx.IsMatch(Initial) && Initial.Length == 9 ? Initial[7..].ToUpperInvariant() : "";
+        Run(s => s.Set(Path!, new JString(picked + alpha)));
     }
 
     private void OnBool(ChangeEventArgs e) => Run(s => s.Set(Path!, new JBool(e.Value is true)));

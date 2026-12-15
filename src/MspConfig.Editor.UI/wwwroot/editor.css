@@ -116,3 +116,5 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .menu button:hover { background: #eef1f5; }
 @media (hover: none) { .burger { visibility: visible; } }
 .col.last { flex: 1 0 360px; width: auto; min-width: 360px; }
+.inline-color { width: 28px; height: 18px; padding: 0; border: 1px solid #c3cad4; border-radius: 3px; background: none; cursor: pointer; flex: none; }
+.schema-info { font-size: 11px; text-align: center; }

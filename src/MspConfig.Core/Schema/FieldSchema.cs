@@ -1,0 +1,109 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using MspConfig.Core.Json;
+
+namespace MspConfig.Core.Schema;
+
+/// <summary>What the schema says about one field. Format comes from "x-format" (or "format"), Widget from "x-widget".</summary>
+public sealed record FieldInfo(
+    IReadOnlyList<string> Types, IReadOnlyList<JNode>? Enum, string? Format, string? Pattern,
+    double? Minimum, double? Maximum, string? Widget, string? Description)
+{
+    public bool IsColor => Format == "color" || Widget == "color";
+    public bool IsFlag => Widget == "checkbox";
+}
+
+/// <summary>
+/// A reader for the subset of JSON Schema (draft 7) the config tools schema uses, to find what is known about a field:
+/// properties, patternProperties, items (also the tuple form), local $ref, and oneOf for the leaf itself. Anything it does not
+/// understand is ignored, so a newer schema never breaks the editor: such a field is simply edited by its value type.
+/// </summary>
+public sealed class FieldSchema
+{
+    private readonly JObject _root;
+
+    private FieldSchema(JObject root, string hash) { _root = root; Hash = hash; }
+
+    /// <summary>Short hash of the schema text (shown in the editor so it is clear which schema is in use).</summary>
+    public string Hash { get; }
+    public string? Title => _root.GetString("title");
+
+    public static FieldSchema Parse(string json) =>
+        new(JsonReader.Parse(json).Root, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..10].ToLowerInvariant());
+
+    /// <summary>The field at a path of keys in the final config ("datamodel/meta/0/layer_geotype"); null when the schema does not know it.</summary>
+    public FieldInfo? Lookup(string path)
+    {
+        var node = Resolve(_root);
+        foreach (var step in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            node = node == null ? null : Resolve(Step(node, step));
+            if (node == null) return null;
+        }
+        return Describe(node!);
+    }
+
+    private JObject? Step(JObject n, string step)
+    {
+        if (n.GetObject("properties")?.GetObject(step) is { } p) return p;
+        if (n.GetObject("patternProperties") is { } pp)
+            foreach (var (pattern, schema) in pp.Items)
+                if (schema is JObject so && SafeMatch(pattern, step)) return so;
+        if (int.TryParse(step, NumberStyles.None, CultureInfo.InvariantCulture, out var i))
+        {
+            if (n.Get("items") is JObject all) return all;
+            if (n.Get("items") is JArray tuple && i < tuple.Count) return tuple.Items[i] as JObject;
+        }
+        return n.Get("additionalProperties") as JObject;
+    }
+
+    private static bool SafeMatch(string pattern, string text)
+    {
+        try { return Regex.IsMatch(text, pattern, RegexOptions.None, TimeSpan.FromMilliseconds(50)); }
+        catch (ArgumentException) { return false; }
+        catch (RegexMatchTimeoutException) { return false; }
+    }
+
+    /// <summary>Follows a local "$ref" ("#/properties/...") a few times.</summary>
+    private JObject? Resolve(JObject? n)
+    {
+        for (var hops = 0; n != null && n.GetString("$ref") is { } r && hops < 8; hops++)
+        {
+            if (!r.StartsWith("#/", StringComparison.Ordinal)) return null;
+            JNode? cur = _root;
+            foreach (var part in r[2..].Split('/')) cur = (cur as JObject)?.Get(part.Replace("~1", "/").Replace("~0", "~"));
+            n = cur as JObject;
+        }
+        return n;
+    }
+
+    private FieldInfo Describe(JObject n)
+    {
+        var types = new List<string>();
+        List<JNode>? values = null;
+        double? min = n.Get("minimum") is JNumber mn ? Num(mn) : null, max = n.Get("maximum") is JNumber mx ? Num(mx) : null;
+        // a oneOf / anyOf at the leaf lists the accepted kinds (e.g. an integer or a name)
+        foreach (var alt in new[] { n }.Concat(Alternatives(n)))
+        {
+            AddTypes(alt, types);
+            if (alt.GetArray("enum") is { } e) (values ??= new()).AddRange(e.Items);
+            if (alt != n) { min ??= alt.Get("minimum") is JNumber a ? Num(a) : null; max ??= alt.Get("maximum") is JNumber b ? Num(b) : null; }
+        }
+        return new FieldInfo(
+            types, values, n.GetString("x-format") ?? n.GetString("format"), n.GetString("pattern"),
+            min, max, n.GetString("x-widget"), n.GetString("description") ?? n.GetString("title"));
+    }
+
+    private IEnumerable<JObject> Alternatives(JObject n) =>
+        new[] { "oneOf", "anyOf" }.SelectMany(k => n.GetArray(k)?.Items.OfType<JObject>().Select(a => Resolve(a) ?? a) ?? Enumerable.Empty<JObject>());
+
+    private static void AddTypes(JObject n, List<string> types)
+    {
+        if (n.Get("type") is JString s) { if (!types.Contains(s.Value)) types.Add(s.Value); }
+        else if (n.Get("type") is JArray a) foreach (var t in a.Items.OfType<JString>()) if (!types.Contains(t.Value)) types.Add(t.Value);
+    }
+
+    private static double Num(JNumber n) => double.TryParse(n.Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : 0;
+}

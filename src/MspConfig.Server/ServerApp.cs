@@ -15,12 +15,24 @@ public static class ServerApp
             foreach (var c in ApiJson.Options.Converters) o.SerializerOptions.Converters.Add(c);
         });
         builder.Services.AddSingleton<RootRegistry>();
+        builder.Services.AddSingleton(_ => new SchemaSource());
         builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024 * 1024);
         configure?.Invoke(builder);
         var app = builder.Build();
 
         var api = app.MapGroup("/api");
         api.MapGet("/roots", (RootRegistry r) => r.List().Select(x => x.Info));
+
+        // the field schema (MSP_SCHEMA or the built-in copy); the client revalidates with the ETag
+        api.MapGet("/schema", async (SchemaSource schema, HttpRequest req, HttpResponse res, CancellationToken ct) =>
+        {
+            var doc = await schema.GetAsync(ct);
+            res.Headers.ETag = doc.ETag;
+            res.Headers.CacheControl = "no-cache";
+            res.Headers["X-Schema-Source"] = doc.Source.Replace('\r', ' ').Replace('\n', ' ');
+            if (req.Headers.IfNoneMatch == doc.ETag) return Results.StatusCode(StatusCodes.Status304NotModified);
+            return Results.Text(doc.Json, "application/json");
+        });
 
         var root = api.MapGroup("/roots/{id}");
         root.MapGet("/files", async (string id, RootRegistry r, CancellationToken ct) =>

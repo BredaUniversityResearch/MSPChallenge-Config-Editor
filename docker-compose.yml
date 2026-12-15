@@ -12,3 +12,5 @@ services:
     user: "${MSP_UID:-0}:${MSP_GID:-0}"
     environment:
       MSP_READ_ONLY: "${MSP_READ_ONLY:-false}"
+      # field schema: a file path inside the container (mount it) or an http(s) URL; empty = the copy built into the image
+      MSP_SCHEMA: "${MSP_SCHEMA:-}"

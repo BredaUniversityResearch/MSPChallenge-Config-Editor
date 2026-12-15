@@ -6,6 +6,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Schema/SessionConfigJSONSchema.json" LogicalName="MspConfig.Server.Schema.SessionConfigJSONSchema.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../MspConfig.Stores/MspConfig.Stores.csproj" />
   </ItemGroup>
 </Project>

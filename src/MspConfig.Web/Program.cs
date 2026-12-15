@@ -10,5 +10,6 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 // Same origin as the page: the folder service (when present) answers /api/*.
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<WorkspaceService>();
+builder.Services.AddScoped<SchemaService>();
 
 await builder.Build().RunAsync();
