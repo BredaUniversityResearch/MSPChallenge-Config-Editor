@@ -89,10 +89,12 @@ public sealed partial class EditSession
         var kind = Classify(steps, out var why);
         if (why != null) return why;
         if (kind == EditKind.Plain)
-            for (var i = 0; i < steps.Length; i++)
+            for (var i = 1; i < steps.Length; i++)
             {
                 var isLayerIndex = i == 2 && steps[0] == "datamodel" && steps[1] == "meta";
-                if (!isLayerIndex && int.TryParse(steps[i], out _)) return "This list cannot be edited here yet.";
+                // a number is a plain key in an object (like layer_type/0); only a list that is not editable blocks
+                if (!isLayerIndex && int.TryParse(steps[i], out _) && Find(string.Join("/", steps[..i]))?.Value is JArray)
+                    return "This list cannot be edited here yet.";
             }
         var node = Find(viewPath);
         if (node == null) return "There is no such value.";

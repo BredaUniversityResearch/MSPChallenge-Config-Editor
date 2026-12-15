@@ -84,6 +84,22 @@ public class ListEditTests
         Assert.False(s.ListAdd("datamodel/simulation_settings/SEL/shipping_lane_layers").Ok);
     }
 
+    [Fact]
+    public async Task A_numbered_key_of_an_object_is_a_plain_key_and_the_list_reset_works_on_the_list_row()
+    {
+        var (_, s) = await EditTests.Open();
+        const string lt = "datamodel/meta/0/layer_type/0/displayName";
+        Assert.Null(s.WhyNotEditable(lt));
+        Assert.True(s.Set(lt, new JString("x")).Ok);
+        Assert.Equal(Origin.Overridden, s.Find(lt)!.Origin);
+        Assert.True(s.Reset(lt).Ok);
+        Assert.Equal(Origin.Generic, s.Find(lt)!.Origin);
+
+        s.ListAdd(Deps);
+        Assert.True(s.ResetList(Deps).Ok); // on the list row itself, which is no single value
+        Assert.False(s.Document.GetObject("datamodel")!.Has("dependencies"));
+    }
+
     // ---- layer info properties -------------------------------------------------------------------------
 
     private const string Info = "datamodel/meta/0/layer_info_properties";

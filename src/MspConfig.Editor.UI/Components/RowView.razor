@@ -51,6 +51,7 @@
     {
         <span class="quiet">generic: @ViewTree.Summary(Row.Inherited)</span>
     }
+    @if (_error != null && !Inline) { <span class="err-text" title="@_error">!</span> }
     @if (IsLeaf || _la != null)
     {
         <button class="burger" title="Actions" @onclick="OpenMenu" @onclick:stopPropagation>&#8942;</button>
@@ -241,7 +242,7 @@
     }
 
     private void OnBool(ChangeEventArgs e) => Run(s => s.Set(Path!, new JBool(e.Value is true)));
-    private void ResetValue() => Run(s => s.Reset(Path!));
+    private void ResetValue() => Run(s => _inList ? s.ResetList(Path!) : s.Reset(Path!));
     private void SetNone() => Run(s => s.SetNone(Path!));
 
     private async Task CopyValue()
