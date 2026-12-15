@@ -1,8 +1,9 @@
 <#
-.SYNOPSIS  Asks for the editor settings, writes them to .env and starts docker compose.
+.SYNOPSIS  Asks for the editor settings, writes .env (and docker-compose.yml when it is missing) and starts the editor.
+           Works on its own: no other file is needed, the image is pulled from the MSP Challenge Docker Hub.
 .PARAMETER Reconfigure  Ask again even when .env exists (current values are the defaults).
-.PARAMETER NoStart      Only write .env.
-.PARAMETER Build        Build the image from source without asking (otherwise asked when a Dockerfile is next to the script).
+.PARAMETER NoStart      Only write the files.
+.PARAMETER Build        Build the image from the source here without asking (only with a source checkout).
 .PARAMETER Down         Stop the editor and exit.
 #>
 [CmdletBinding()]
@@ -10,6 +11,30 @@ param([switch]$Reconfigure, [switch]$NoStart, [switch]$Build, [switch]$Down)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $envFile = Join-Path $PSScriptRoot '.env'
+$composeFile = Join-Path $PSScriptRoot 'docker-compose.yml'
+$onUnix = ($PSVersionTable.PSEdition -eq 'Core') -and ($IsLinux -or $IsMacOS)
+# under sudo the files should belong to the person who called it
+$ownerUid = if ($env:SUDO_UID) { $env:SUDO_UID } elseif ($onUnix) { (id -u) } else { '0' }
+$ownerGid = if ($env:SUDO_GID) { $env:SUDO_GID } elseif ($onUnix) { (id -g) } else { '0' }
+
+# the compose file for a run without source: the image from Docker Hub (a checkout has its own, with a build section)
+$composeText = @'
+# Written by run.ps1. Every setting is an env var (or a line in .env) with a default.
+services:
+  editor:
+    image: docker-hub.mspchallenge.info/cradlewebmaster/msp-challenge-config-editor:latest
+    restart: unless-stopped
+    ports:
+      - "${MSP_BIND:-127.0.0.1}:${MSP_PORT:-8080}:8080"
+    volumes:
+      - "${MSP_CONFIG_DIR:-./configs}:/data"
+    # 0:0 = root (fine on Windows/macOS); on Linux your own ids, so written files stay yours
+    user: "${MSP_UID:-0}:${MSP_GID:-0}"
+    environment:
+      MSP_READ_ONLY: "${MSP_READ_ONLY:-false}"
+      # field schema: a file path inside the container (mount it) or an http(s) URL; empty = the copy built into the image
+      MSP_SCHEMA: "${MSP_SCHEMA:-}"
+'@
 
 if ($Down) { docker compose down; exit $LASTEXITCODE }
 
@@ -39,11 +64,10 @@ if ($Reconfigure -or -not (Test-Path $envFile)) {
     $ro   = AskYesNo 'MSP_READ_ONLY' 'Read only (no saving)' 'false'
     $net  = AskYesNo 'MSP_BIND_ALL' 'Reachable from the network? There is no login, so say false unless you know why' 'false'
     $uid = '0'; $gid = '0'
-    if ($IsLinux -or $IsMacOS) {
-        $uid = Ask 'MSP_UID' 'User id for written files (id -u)' (id -u)
-        $gid = Ask 'MSP_GID' 'Group id for written files (id -g)' (id -g)
+    if ($onUnix) {
+        $uid = Ask 'MSP_UID' 'User id for written files' $ownerUid
+        $gid = Ask 'MSP_GID' 'Group id for written files' $ownerGid
     }
-    $image = Ask 'MSP_IMAGE' 'Image' 'docker-hub.mspchallenge.info/cradlewebmaster/msp-challenge-config-editor:latest'
 
     if (-not (Test-Path $dir)) {
         if ((Read-Host "'$dir' does not exist. Create it? (y/n) [y]") -notmatch '^n') { New-Item -ItemType Directory -Path $dir | Out-Null }
@@ -56,19 +80,27 @@ if ($Reconfigure -or -not (Test-Path $envFile)) {
         "MSP_READ_ONLY=$ro"
         "MSP_UID=$uid"
         "MSP_GID=$gid"
-        "MSP_IMAGE=$image"
     ) | Set-Content -Path $envFile -Encoding ascii
     Write-Host "`nWrote $envFile"
     $cur = @{}
     foreach ($l in Get-Content $envFile) { if ($l -match '^([A-Z_]+)=(.*)$') { $cur[$Matches[1]] = $Matches[2] } }
 }
+if (-not (Test-Path $composeFile)) {
+    Set-Content -Path $composeFile -Value $composeText -Encoding ascii
+    Write-Host "Wrote $composeFile"
+}
+if ($onUnix -and $env:SUDO_UID) {
+    foreach ($f in @($envFile, $composeFile, $cur['MSP_CONFIG_DIR'])) { if ($f -and (Test-Path $f)) { chown "${ownerUid}:${ownerGid}" $f } }
+}
 
 if ($NoStart) { exit 0 }
-# source checkout: offer a rebuild (default yes once, since the image is not on Docker Hub yet)
-if (-not $Build -and (Test-Path (Join-Path $PSScriptRoot 'Dockerfile'))) {
+# source checkout: offer a rebuild; without the source there is nothing to build, the image is pulled
+$hasSource = Test-Path (Join-Path $PSScriptRoot 'Dockerfile')
+if ($hasSource -and -not $Build) {
     $a = Read-Host 'Rebuild the image from the source here? (y = build, n = pull the published image) [y]'
     if ($a -notmatch '^n') { $Build = $true }
 }
+if ($Build -and -not $hasSource) { throw 'There is no Dockerfile next to run.ps1, so the image cannot be built here.' }
 if ($Build) { docker compose up -d --build } else { docker compose pull; docker compose up -d }
 if ($LASTEXITCODE -ne 0) { throw 'docker compose failed' }
 $p = if ($cur.ContainsKey('MSP_PORT')) { $cur['MSP_PORT'] } else { '8080' }
