@@ -14,6 +14,23 @@ Build/test (a .NET 10 SDK; with a .NET 9 SDK add `-p:MspTfm=net9.0`), from `test
 config tools. It expects the tools in `../MSPChallenge-Config-Tools` (or pass the folder, or it asks). Needs git, PHP 8.4,
 composer and a Bash (Git Bash, WSL, Linux). Then run `dotnet test --filter Golden`.
 
+## Quick start (no source needed)
+
+`run.ps1` works on its own: it asks for the settings, writes `.env` and a `docker-compose.yml` next to it and pulls the
+published image. Copy the one-liner for your system into an empty folder.
+
+On Windows (PowerShell):
+
+```
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/BredaUniversityResearch/MSPChallenge-Config-Editor/refs/heads/main/run.ps1" -OutFile "run.ps1"; .\run.ps1
+```
+
+On Linux (tested on Ubuntu/Debian):
+
+```
+sudo apt-get update ; sudo apt-get install -y wget && wget -q -N https://raw.githubusercontent.com/BredaUniversityResearch/MSPChallenge-Config-Editor/refs/heads/main/{run-ps1.sh,run.ps1} && sudo bash run-ps1.sh run.ps1
+```
+
 ## Running the editor (M2)
 
     pwsh ./run.ps1          # asks for the settings, writes .env, starts docker compose (-Reconfigure, -Build, -Down)
