@@ -62,14 +62,15 @@ public sealed class OverrideIndex
         {
             // a value equal to the generic is not an override: it is listed like an inherited one
             if (own.TryGetValue(r.Entry.Path, out var o)) list.Add(o.Kind == RegionValueKind.Redundant ? o with { Kind = RegionValueKind.Inherited } : o);
-            else if (ValueIn(r, path) is { } v) list.Add(new RegionValue(r.Entry.Path, r.Entry.Name, v, RegionValueKind.Inherited));
+            else if (ValueIn(r, path, out var view) is { } v) list.Add(new RegionValue(r.Entry.Path, r.Entry.Name, v, RegionValueKind.Inherited, view));
         }
         return list;
     }
 
     /// <summary>The value of a generic path in the final config of a region (layers and info properties are translated).</summary>
-    private JNode? ValueIn(RegionData r, string gpath)
+    private JNode? ValueIn(RegionData r, string gpath, out string? viewPath)
     {
+        viewPath = null;
         var parts = gpath.Split('/');
         JObject? gLayer = null;
         if (parts.Length >= 3 && parts[0] == "datamodel" && parts[1] == "meta")
@@ -96,8 +97,10 @@ public sealed class OverrideIndex
                 JArray a when int.TryParse(part, out var n) && n >= 0 && n < a.Count => a.Items[n],
                 _ => null,
             };
+            parts[i] = part;
             if (cur == null) return null;
         }
+        viewPath = string.Join("/", parts); // where the value sits in the region's own view
         return cur;
     }
 

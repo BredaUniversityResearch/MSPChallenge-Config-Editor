@@ -1,0 +1,158 @@
+@inject WorkspaceService Service
+@inject SchemaService Schema
+@using System.Text.RegularExpressions
+@{ var pending = Pending; }
+@if (pending != null)
+{
+    <div class="menu-backdrop" @onclick="Service.DiscardRegionEdit"></div>
+}
+<div class="row @(pending != null ? "pending-row" : "") @(Linked ? "nav" : "")" title="@Value.RegionPath">
+    <span class="cap link" title="Open @Value.RegionPath at this value" @onclick="OpenRegion">@Value.RegionName</span>
+    @if (Value.Kind == RegionValueKind.Overridden) { <span class="chip c-over" title="The region sets its own value">overridden</span> }
+    else if (Value.Kind == RegionValueKind.Null) { <span class="chip c-none" title="The region switches the generic value off">none</span> }
+    @if (Editable)
+    {
+        @if (Control == Ctl.Select)
+        {
+            <select class="inline-edit" title="@_field?.Description" disabled="@(Service.RegionBusy)" @onchange="OnPick">
+                @if (Value.Kind == RegionValueKind.Null) { <option value="" selected></option> }
+                @foreach (var o in Options) { <option value="@o" selected="@(o == Shown && Value.Kind != RegionValueKind.Null)">@o</option> }
+            </select>
+        }
+        else if (Control == Ctl.Flag)
+        {
+            <input type="checkbox" class="inline-check" checked="@(Shown == "1")" disabled="@(Service.RegionBusy)" @onchange="OnFlag" />
+        }
+        else if (Control == Ctl.Bool)
+        {
+            <input type="checkbox" class="inline-check" checked="@(Shown == "true")" disabled="@(Service.RegionBusy)" @onchange="OnBool" />
+        }
+        else
+        {
+            <input class="inline-edit @(_bad ? "bad" : "")" value="@Shown" placeholder="@(Value.Kind == RegionValueKind.Null ? "set a value" : "")"
+                   title="@(_bad ? _badWhy : _field?.Description)" disabled="@(Service.RegionBusy)" @onchange="OnText" @onkeydown="OnKey" />
+        }
+    }
+    else if (Value.Kind == RegionValueKind.Null) { <span class="val null">NULL</span> }
+    else { <span class="val @ValueClass(Value.Value)">@ViewTree.Summary(Value.Value)</span> }
+    @if (Linked) { <span class="arrow" @onclick="OpenRegion">›</span> }
+</div>
+@if (pending != null)
+{
+    <div class="row-confirm">
+        <button class="btn primary" disabled="@(Service.RegionBusy)" @onclick="Service.ConfirmRegionEditAsync">@(Service.RegionBusy ? "Saving…" : "Save to " + Value.RegionName + ".json")</button>
+        <button class="btn" disabled="@(Service.RegionBusy)" @onclick="Service.DiscardRegionEdit">Discard</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RegionValue Value { get; set; } = null!;
+    /// <summary>The path of the generic field the column lists (what the schema knows is looked up with it).</summary>
+    [Parameter] public string GenericPath { get; set; } = "";
+    [Parameter] public EventCallback<RegionValue> OnOpenRegion { get; set; }
+
+    private enum Ctl { Text, Bool, Select, Flag }
+    private static readonly Regex NumberRx = new(@"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$", RegexOptions.Compiled);
+    private FieldInfo? _field;
+    private bool _bad;
+    private string? _badWhy;
+
+    protected override void OnParametersSet() => _field = Schema.Lookup(GenericPath);
+
+    private WorkspaceService.PendingRegionEdit? Pending =>
+        Service.PendingRegion is { } p && p.Row.RegionPath == Value.RegionPath ? p : null;
+
+    // a region value can be changed here when it is one single value and the folder can be written
+    private bool Editable =>
+        Value.ViewPath != null && Service.SelectedWorkspace?.Store.Capabilities.CanWrite == true
+        && Value.Kind != RegionValueKind.Redundant
+        && (Value.Kind == RegionValueKind.Null || Value.Value is JString or JNumber or JBool);
+
+    private bool Linked => !Editable && Value.ViewPath != null && Value.Kind == RegionValueKind.Overridden && Value.Value is JObject { Count: > 0 } or JArray { Count: > 0 };
+
+    private bool IsNumber => Value.Value is JNumber || Value.Kind == RegionValueKind.Null && _field?.Types.Any(t => t is "number" or "integer") == true;
+    private bool IsBool => Value.Value is JBool;
+
+    private Ctl Control =>
+        _field?.Enum is { Count: > 0 } ? Ctl.Select
+        : _field?.IsFlag == true && IsNumber ? Ctl.Flag
+        : IsBool ? Ctl.Bool : Ctl.Text;
+
+    private string Shown => Pending?.Shown ?? Value.Value switch { JString s => s.Value, JNumber n => n.Raw, JBool b => b.Value ? "true" : "false", _ => "" };
+
+    private IEnumerable<string> Options
+    {
+        get
+        {
+            var list = _field!.Enum!.Select(EnumText).ToList();
+            if (Value.Kind != RegionValueKind.Null && !list.Contains(Shown)) list.Insert(0, Shown);
+            return list;
+        }
+    }
+
+    private static string EnumText(JNode n) => n switch { JString s => s.Value, JNumber x => x.Raw, JBool b => b.Value ? "true" : "false", _ => n.ToString() };
+
+    private void Stage(JNode value, string shown)
+    {
+        _bad = false;
+        if (Value.Kind != RegionValueKind.Null && JEquality.Same(Value.Value, value)) { Service.DiscardRegionEdit(); return; } // nothing changed
+        Service.StageRegionEdit(Value, value, shown);
+    }
+
+    private void OnText(ChangeEventArgs e)
+    {
+        var text = e.Value?.ToString() ?? "";
+        _bad = false; _badWhy = null;
+        if (Value.Kind == RegionValueKind.Null && text == "") return;
+        if (IsNumber)
+        {
+            var t = text.Trim();
+            if (!NumberRx.IsMatch(t)) { Bad("Not a valid number"); return; }
+            if (OutOfRange(t) is { } range) { Bad(range); return; }
+            Stage(new JNumber(t), t);
+        }
+        else
+        {
+            if (_field?.Pattern is { } pattern && !PatternOk(pattern, text)) { Bad("Does not match the format " + pattern); return; }
+            Stage(new JString(text), text);
+        }
+    }
+
+    // a second Enter in a field with a waiting value saves it
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && Pending != null) await Service.ConfirmRegionEditAsync();
+    }
+
+    private void Bad(string why) { _bad = true; _badWhy = why; Service.DiscardRegionEdit(); }
+
+    private void OnPick(ChangeEventArgs e)
+    {
+        var text = e.Value?.ToString() ?? "";
+        if (text == "") return;
+        var hit = _field!.Enum!.FirstOrDefault(n => EnumText(n) == text);
+        Stage(hit?.DeepClone() ?? new JString(text), text);
+    }
+
+    private void OnFlag(ChangeEventArgs e) { var v = e.Value is true ? "1" : "0"; Stage(new JNumber(v), v); }
+    private void OnBool(ChangeEventArgs e) { var v = e.Value is true; Stage(new JBool(v), v ? "true" : "false"); }
+
+    private static bool PatternOk(string pattern, string text)
+    {
+        try { return Regex.IsMatch(text, pattern, RegexOptions.None, TimeSpan.FromMilliseconds(50)); }
+        catch (ArgumentException) { return true; }
+        catch (RegexMatchTimeoutException) { return true; }
+    }
+
+    private string? OutOfRange(string number)
+    {
+        if (!double.TryParse(number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)) return null;
+        if (_field?.Minimum is { } min && d < min) return "Must be at least " + min.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (_field?.Maximum is { } max && d > max) return "Must be at most " + max.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return null;
+    }
+
+    private Task OpenRegion() => OnOpenRegion.InvokeAsync(Value);
+
+    private static string ValueClass(JNode? v) => v switch { JString => "str", JNumber => "num", JBool => "bool", _ => "obj" };
+}

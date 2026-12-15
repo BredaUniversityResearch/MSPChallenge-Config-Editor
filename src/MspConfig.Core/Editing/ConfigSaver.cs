@@ -54,7 +54,7 @@ public static class ConfigSaver
     }
 
     public static async Task<SaveResult> SaveAsync(EditSession s, ConfigSet set, bool overwrite = false,
-        DateTime? now = null, CancellationToken ct = default, ImpactReport? impact = null)
+        DateTime? now = null, CancellationToken ct = default, ImpactReport? impact = null, bool prune = true)
     {
         var none = Array.Empty<string>();
         var errors = s.Opened.Issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
@@ -80,7 +80,7 @@ public static class ConfigSaver
 
         // the values that moved to the generic leave the file
         var removed = new List<string>();
-        var plan = PrunePlan(s);
+        var plan = prune ? PrunePlan(s) : Array.Empty<string[]>();
         if (plan.Count > 0)
         {
             removed.AddRange(plan.Select(p => string.Join("/", p)));

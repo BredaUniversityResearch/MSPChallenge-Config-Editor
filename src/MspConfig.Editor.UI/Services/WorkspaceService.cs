@@ -58,6 +58,68 @@ public sealed class WorkspaceService
     public string? ImpactError { get; private set; }
     private int _impactVersion;
 
+    // ---- saving one region value from the generic's "Region values" column ----
+
+    /// <summary>A typed value that waits for Save or Discard (one at a time; null value = reset to the generic).</summary>
+    public sealed record PendingRegionEdit(RegionValue Row, JNode? Value, string Shown);
+
+    public PendingRegionEdit? PendingRegion { get; private set; }
+    /// <summary>What the last region save said, and the undo of it while the region file is still as we wrote it.</summary>
+    public string? RegionMessage { get; private set; }
+    public bool RegionMessageOk { get; private set; }
+    public QuickUndo? RegionUndo { get; private set; }
+    public bool RegionBusy { get; private set; }
+
+    public void StageRegionEdit(RegionValue row, JNode? value, string shown)
+    {
+        if (RegionBusy) return;
+        PendingRegion = new PendingRegionEdit(row, value, shown);
+        Changed?.Invoke();
+    }
+
+    public void DiscardRegionEdit() { PendingRegion = null; Changed?.Invoke(); }
+
+    public void ClearRegionMessage() { RegionMessage = null; RegionUndo = null; Changed?.Invoke(); }
+
+    public async Task ConfirmRegionEditAsync()
+    {
+        if (PendingRegion is not { } p || SelectedWorkspace is not { } w || RegionBusy) return;
+        RegionBusy = true;
+        Changed?.Invoke();
+        QuickEditResult r;
+        try { r = await RegionQuickEdit.SetAsync(w.Set, p.Row.RegionPath, p.Row.ViewPath!, p.Value); }
+        catch (Exception e) when (e is not OperationCanceledException) { r = new QuickEditResult(false, e.Message); }
+        await FinishRegionWriteAsync(w, r, p.Row.RegionName);
+    }
+
+    public async Task UndoRegionEditAsync()
+    {
+        if (RegionUndo is not { } u || SelectedWorkspace is not { } w || RegionBusy) return;
+        RegionBusy = true;
+        Changed?.Invoke();
+        QuickEditResult r;
+        try { r = await RegionQuickEdit.UndoAsync(w.Set, u); }
+        catch (Exception e) when (e is not OperationCanceledException) { r = new QuickEditResult(false, e.Message); }
+        await FinishRegionWriteAsync(w, r, u.RegionName, undone: true);
+    }
+
+    private async Task FinishRegionWriteAsync(Workspace w, QuickEditResult r, string regionName, bool undone = false)
+    {
+        PendingRegion = null;
+        RegionBusy = false;
+        RegionMessageOk = r.Ok;
+        RegionMessage = r.Message;
+        // the undo belongs to the last write only: a new write replaces it, an undo or a failure ends it
+        RegionUndo = r.Ok && !undone ? r.Undo : null;
+        if (r.Ok && Current is { Entry.Kind: ConfigKind.Generic } cur && !cur.Entry.IsTemplate)
+        {
+            var doc = Edit != null ? (JObject)Edit.OriginalDocument.DeepClone() : cur.Document;
+            await Task.Yield();
+            await BuildOverridesAsync(w, cur, _openVersion, doc); // only the region that was written is read again
+        }
+        Changed?.Invoke();
+    }
+
     /// <summary>Starts the impact check when a generic with unsaved changes needs one (called while the save panel is shown).</summary>
     public void EnsureImpact()
     {
@@ -170,6 +232,9 @@ public sealed class WorkspaceService
         PendingSelect = null;
         LastSave = null;
         Edit = null;
+        PendingRegion = null;
+        RegionMessage = null;
+        RegionUndo = null;
         ResetImpact();
         SelectedWorkspace = w;
         SelectedFile = file;
@@ -243,14 +308,14 @@ public sealed class WorkspaceService
         Rebind();
     }
 
-    private async Task<OverrideIndex> RunOverrideBuildAsync(Workspace w, OpenedConfig opened)
+    private async Task<OverrideIndex> RunOverrideBuildAsync(Workspace w, OpenedConfig opened, JObject? doc = null)
     {
         var path = opened.Entry.Path;
         try
         {
             w.OverrideCache.TryGetValue(path, out var cached);
             var why = cached == null ? "no earlier check" : cached.WhyStale(w.Set, opened.Entry);
-            var index = await OverrideIndex.BuildAsync(w.Set, opened.Entry, opened.Document, (done, total) =>
+            var index = await OverrideIndex.BuildAsync(w.Set, opened.Entry, doc ?? opened.Document, (done, total) =>
             {
                 if (SelectedFile?.Path != path) return; // progress is only shown while this generic is open
                 OverridesStatus = total == 0 ? null : $"Checking regions for overrides {done}/{total} ({why})";
@@ -262,7 +327,7 @@ public sealed class WorkspaceService
         finally { w.OverrideBuilds.Remove(path); }
     }
 
-    private async Task BuildOverridesAsync(Workspace w, OpenedConfig opened, int version)
+    private async Task BuildOverridesAsync(Workspace w, OpenedConfig opened, int version, JObject? doc = null)
     {
         try
         {
@@ -277,7 +342,7 @@ public sealed class WorkspaceService
             var path = opened.Entry.Path;
             // coming back while the first check still runs joins it instead of starting a second one
             if (!w.OverrideBuilds.TryGetValue(path, out var task))
-                w.OverrideBuilds[path] = task = RunOverrideBuildAsync(w, opened);
+                w.OverrideBuilds[path] = task = RunOverrideBuildAsync(w, opened, doc);
             if (task.IsCompleted) w.OverrideBuilds.Remove(path); // finished synchronously (no regions)
             var index = await task;
             if (version != _openVersion) return;

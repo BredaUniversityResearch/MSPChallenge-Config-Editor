@@ -65,3 +65,16 @@ Not yet: lists, info properties, editing a generic (impact check), templates and
 - After a save the "changes" list counts from what is on disk now (it counted from the moment of opening before).
 - **Not yet:** add or remove a generic layer and the `layer_names` map (with M5, together with *add layer* for regions); renaming a
   generic layer rewrites regions (phase 2). The "Region values" column is rebuilt when the generic is opened again.
+
+## Region values: editing a region value from the generic
+
+- The "Region values" column of a generic (one row per region at the selected field) has an inline input per row when the folder can
+  be written. Inherited rows can be set too (that creates an override in the region). Objects and lists still link to the region.
+- A typed value is not written at once: the row shows **Save to X.json** / **Discard** (a second Enter in the field saves; clicking
+  anywhere else discards). One value waits at a time. Typing the generic's value removes the region's override.
+- The save (`RegionQuickEdit`) opens the region with its parents, applies the one change and saves it with the normal checks
+  (errors block, file-changed check, atomic write, read-back). Only that value is touched: no pruning of other values, and the
+  generic's own unsaved changes are not involved. The column is refreshed from the override cache (only that region is read again).
+- The confirmation ("Saved to X.json.") stays until closed or replaced, with **Undo** as long as the last write to that file is ours:
+  Undo only keeps the recorded change (not the file) and the file's modified time after our write; it is refused when the file changed
+  since, and it is dropped by the next region write or when another file is opened.

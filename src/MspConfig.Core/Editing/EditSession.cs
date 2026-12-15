@@ -191,6 +191,15 @@ public sealed partial class EditSession
         return true;
     }
 
+    internal EditCommand? LastCommand => _pos > 0 ? _stack[_pos - 1] : null;
+
+    /// <summary>Takes back a command made in another session (the undo of a saved quick edit); one step on this stack.</summary>
+    internal void ApplyInverseOf(EditCommand cmd)
+    {
+        for (var i = cmd.Ops.Count - 1; i >= 0; i--) cmd.Ops[i].Undo(Document);
+        Push(new EditCommand("Undo " + cmd.Label, cmd.Path, Array.Empty<KeyOp>()));
+    }
+
     internal void MarkSaved()
     {
         _savedPos = _pos;

@@ -119,3 +119,9 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .inline-color { width: 28px; height: 18px; padding: 0; border: 1px solid #c3cad4; border-radius: 3px; background: none; cursor: pointer; flex: none; }
 .schema-info { font-size: 11px; text-align: center; }
 .menu-add { display: flex; gap: 4px; padding: 6px; } .menu-add input { width: 120px; font: inherit; font-size: 12px; } .menu button:disabled { opacity: .4; cursor: default; }
+
+/* region values of the generic view: a value that waits for Save or Discard */
+.cap.link { cursor: pointer; }
+.cap.link:hover { text-decoration: underline; }
+.row.pending-row { position: relative; z-index: 95; background: #fff8e0; }
+.row-confirm { position: relative; z-index: 95; display: flex; gap: 6px; padding: 4px 8px; background: #fff8e0; border-bottom: 1px solid #e6d9a8; }

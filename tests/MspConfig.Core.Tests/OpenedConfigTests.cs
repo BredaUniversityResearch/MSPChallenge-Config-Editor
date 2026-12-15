@@ -253,7 +253,7 @@ public class OverrideIndexTests
         Assert.Equal(9, int.Parse(((JNumber)idx.ValuesAt("datamodel/meta/0/layer_info_properties/1/x").First(x => x.RegionName == "r").Value!).Raw));
         // the value can be found in the region's own view (the merged list keeps p2 at index 1)
         Assert.Equal("datamodel/meta/0/layer_info_properties/1/x", idx.ValuesAt("datamodel/meta/0/layer_info_properties/1/x").First(x => x.RegionName == "r").ViewPath);
-        Assert.Null(inherited[0].ViewPath);
+        Assert.Equal("datamodel/meta/0/layer_geotype", inherited[0].ViewPath); // inherited rows can be edited in the region too
         // a layer the region does not have gives no row
         Assert.DoesNotContain(idx.ValuesAt("datamodel/meta/2/layer_geotype"), x => x.RegionName == "r3");
     }

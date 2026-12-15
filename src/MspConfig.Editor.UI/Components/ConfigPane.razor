@@ -61,6 +61,19 @@
     {
         <SavePanel OnClose="CloseSave" />
     }
+    @if (Service.RegionMessage != null)
+    {
+        <div class="save-panel">
+            <div class="@(Service.RegionMessageOk ? "ok-text" : "err-text")">@Service.RegionMessage</div>
+            <div class="btn-row">
+                @if (Service.RegionUndo is { } undo)
+                {
+                    <button class="btn" disabled="@(Service.RegionBusy)" title="Writes the previous value back to @(undo.RegionName).json" @onclick="Service.UndoRegionEditAsync">Undo</button>
+                }
+                <button class="btn" @onclick="Service.ClearRegionMessage">Close</button>
+            </div>
+        </div>
+    }
     @if (Service.Opening)
     {
         <p class="muted">Opening…</p>

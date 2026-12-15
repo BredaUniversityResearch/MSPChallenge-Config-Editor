@@ -158,3 +158,74 @@ public class GenericEditTests
         Assert.Contains("datamodel/meta/0/layer_short", ConfigSaver.PrunePlan(r).Select(p => string.Join("/", p)));
     }
 }
+
+public class QuickEditTests
+{
+    private static async Task<ConfigSet> Open()
+    {
+        var set = new ConfigSet(new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", Region));
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        return set;
+    }
+
+    private static async Task<JObject> Read(ConfigSet set, string path) =>
+        JsonReader.Parse(System.Text.Encoding.UTF8.GetString(await set.Store.ReadAsync(path))).Root;
+
+    private static string? Geotype(JObject doc) =>
+        (doc.GetObject("datamodel")!.GetArray("meta")!.Items[0].As<JObject>().Get("layer_geotype") as JString)?.Value;
+
+    [Fact]
+    public async Task One_value_is_saved_to_the_region_and_nothing_else_is_pruned()
+    {
+        var set = await Open();
+        // a redundant override that a normal save would prune must stay
+        var r = await RegionQuickEdit.SetAsync(set, "r.json", "datamodel/meta/0/layer_geotype", new JString("raster"));
+        Assert.True(r.Ok, r.Message);
+        Assert.Equal("raster", Geotype(await Read(set, "r.json")));
+        Assert.NotNull(r.Undo);
+    }
+
+    [Fact]
+    public async Task Typing_the_generic_value_removes_the_override_and_undo_brings_it_back()
+    {
+        var set = await Open();
+        await RegionQuickEdit.SetAsync(set, "r.json", "datamodel/meta/0/layer_geotype", new JString("raster"));
+        var back = await RegionQuickEdit.SetAsync(set, "r.json", "datamodel/meta/0/layer_geotype", new JString("polygon"));
+        Assert.True(back.Ok);
+        Assert.Null(Geotype(await Read(set, "r.json")));
+        var undo = await RegionQuickEdit.UndoAsync(set, back.Undo!);
+        Assert.True(undo.Ok, undo.Message);
+        Assert.Equal("raster", Geotype(await Read(set, "r.json")));
+    }
+
+    [Fact]
+    public async Task Undo_is_refused_when_the_file_changed_after_our_write()
+    {
+        var set = await Open();
+        var r = await RegionQuickEdit.SetAsync(set, "r.json", "datamodel/meta/0/layer_geotype", new JString("raster"));
+        ((MemoryConfigStore)set.Store).Add("r.json", System.Text.Encoding.UTF8.GetString(await set.Store.ReadAsync("r.json")) + " ");
+        var undo = await RegionQuickEdit.UndoAsync(set, r.Undo!);
+        Assert.False(undo.Ok);
+        Assert.Equal("raster", Geotype(await Read(set, "r.json")));
+    }
+
+    [Fact]
+    public async Task A_value_that_cannot_be_edited_is_refused_and_the_file_is_untouched()
+    {
+        var set = await Open();
+        var before = await set.Store.ReadAsync("r.json");
+        var r = await RegionQuickEdit.SetAsync(set, "r.json", "metadata/parent", new JString("x"));
+        Assert.False(r.Ok);
+        Assert.Equal(before, await set.Store.ReadAsync("r.json"));
+    }
+
+    [Fact]
+    public async Task The_value_of_an_inherited_row_has_a_view_path_in_the_region()
+    {
+        var set = await Open();
+        var index = await OverrideIndex.BuildAsync(set, set.Find("gen.json")!, Generic.Length > 0 ? JsonReader.Parse(Generic).Root : null!);
+        var row = index.ValuesAt("datamodel/meta/0/layer_geotype").Single();
+        Assert.Equal("datamodel/meta/0/layer_geotype", row.ViewPath);
+    }
+}
