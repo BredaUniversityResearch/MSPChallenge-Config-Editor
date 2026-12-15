@@ -97,6 +97,7 @@
     // must match .col / .col.folded in editor.css
     private const int ColWidth = 360, StripWidth = 40;
     private int _width;
+    private bool _prefLoaded;
     private int _lastWidth = ColWidth; // width of the last column, set by dragging its left edge
     private ElementReference _pane;
     private string? _watchedId;
@@ -157,6 +158,12 @@
             _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/MspConfig.Editor.UI/layout.js");
             if (_watch != null) { await _watch.InvokeVoidAsync("dispose"); await _watch.DisposeAsync(); }
             _self ??= DotNetObjectReference.Create(this);
+            if (!_prefLoaded)
+            {
+                _prefLoaded = true;
+                var saved = await _module.InvokeAsync<int>("loadLastWidth");
+                if (saved > ColWidth) SetLastWidth(saved);
+            }
             _watch = await _module.InvokeAsync<IJSObjectReference>("watchWidth", _pane, _self);
             if (_resize != null) { await _resize.InvokeVoidAsync("dispose"); await _resize.DisposeAsync(); }
             _resize = await _module.InvokeAsync<IJSObjectReference>("watchResize", _pane, _self, ColWidth);

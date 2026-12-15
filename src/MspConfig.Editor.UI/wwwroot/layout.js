@@ -16,7 +16,7 @@ export function setDirty(flag) {
 
 // Drag the left edge (.col-resize) of the last column to widen it; double-click resets. Works with mouse, pen and touch.
 export function watchResize(pane, dotnet, defaultWidth) {
-    let start = null;
+    let start = null, last = 0;
     const down = e => {
         const h = e.target.closest?.('.col-resize');
         if (!h) return;
@@ -27,10 +27,18 @@ export function watchResize(pane, dotnet, defaultWidth) {
     };
     const move = e => {
         if (!start || e.pointerId !== start.id) return;
-        dotnet.invokeMethodAsync('SetLastWidth', Math.round(start.w + (start.x - e.clientX)));
+        last = Math.round(start.w + (start.x - e.clientX));
+        dotnet.invokeMethodAsync('SetLastWidth', last);
     };
-    const up = e => { if (start && e.pointerId === start.id) start = null; };
-    const dbl = e => { if (e.target.closest?.('.col-resize')) dotnet.invokeMethodAsync('SetLastWidth', defaultWidth); };
+    // remember the width after the drag (browser storage can be blocked: then it is just not kept)
+    const up = e => {
+        if (start && e.pointerId === start.id) { start = null; try { if (last > defaultWidth) localStorage.setItem(KEY, String(last)); } catch { } }
+    };
+    const dbl = e => {
+        if (!e.target.closest?.('.col-resize')) return;
+        dotnet.invokeMethodAsync('SetLastWidth', defaultWidth);
+        try { localStorage.removeItem(KEY); } catch { }
+    };
     pane.addEventListener('pointerdown', down);
     pane.addEventListener('pointermove', move);
     pane.addEventListener('pointerup', up);
@@ -40,4 +48,9 @@ export function watchResize(pane, dotnet, defaultWidth) {
         pane.removeEventListener('pointerdown', down); pane.removeEventListener('pointermove', move);
         pane.removeEventListener('pointerup', up); pane.removeEventListener('pointercancel', up); pane.removeEventListener('dblclick', dbl);
     } };
+}
+
+const KEY = 'msp-config-editor.lastColumnWidth';
+export function loadLastWidth() {
+    try { return parseInt(localStorage.getItem(KEY) || '0', 10) || 0; } catch { return 0; }
 }
