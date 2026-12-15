@@ -28,7 +28,20 @@ public sealed class ColumnState
         if (top.FirstOrDefault(r => r.Key == "datamodel") is { } dm) Select(0, dm);
     }
 
-    public OpenedConfig Config { get; }
+    public OpenedConfig Config { get; private set; }
+
+    /// <summary>Rebuilds the columns from a re-merged config (after an edit), keeping the selection and the filters.</summary>
+    public void Rebind(OpenedConfig config)
+    {
+        var keys = CurrentPath();
+        var filters = Columns.Select(c => c.Filter).ToList();
+        Config = config;
+        Columns.Clear();
+        if (config.View?.Children is not { } top) return;
+        Columns.Add(new Column(config.Entry.Name, "", top));
+        if (keys != "") OpenPath(keys);
+        for (var i = 0; i < Columns.Count && i < filters.Count; i++) Columns[i].Filter = filters[i];
+    }
     public List<Column> Columns { get; } = new();
     /// <summary>For a generic config: the regions that override its values (null until it is computed).</summary>
     public OverrideIndex? Overrides { get; private set; }

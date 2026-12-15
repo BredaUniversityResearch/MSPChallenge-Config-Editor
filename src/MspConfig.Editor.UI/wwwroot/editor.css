@@ -88,3 +88,18 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .pane { min-width: 0; }
 .col-filter { margin: 4px 6px; padding: 2px 6px; font: inherit; font-size: 12px; border: 1px solid #d5dae1; border-radius: 4px; }
 .chip.click { cursor: pointer; text-decoration: underline dotted; }
+
+/* editing (M4b) */
+.btn { font: inherit; font-size: 12px; padding: 2px 10px; border: 1px solid #c3cad4; border-radius: 4px; background: #fff; cursor: pointer; }
+.btn:hover:not(:disabled) { background: #eef1f5; } .btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: #1a4fa0; color: #fff; border-color: #1a4fa0; } .btn.primary:hover:not(:disabled) { background: #163f80; }
+.edit-bar { display: inline-flex; gap: 4px; align-items: center; margin-left: 8px; }
+.value-editor { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-top: 1px solid #d5dae1; background: #f8f9fb; flex-wrap: wrap; }
+.ve-path { font-family: monospace; font-size: 12px; color: #4a5568; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ve-input { flex: 1; min-width: 200px; font: inherit; padding: 2px 6px; border: 1px solid #c3cad4; border-radius: 4px; }
+.ve-input.bad { border-color: #a31515; background: #fde6e6; }
+.err-text { color: #a31515; font-size: 12px; } .ok-text { color: #1d6b2f; }
+.banner { padding: 6px 8px; background: #fff3d6; border: 1px solid #c89a2e; border-radius: 4px; margin: 6px 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.save-panel { padding: 8px 10px; border: 1px solid #c3cad4; border-radius: 4px; background: #fff; margin: 6px 0; }
+.save-list { max-height: 160px; overflow: auto; font-family: monospace; font-size: 12px; margin: 4px 0; }
+.btn-row { display: flex; gap: 6px; margin-top: 6px; }

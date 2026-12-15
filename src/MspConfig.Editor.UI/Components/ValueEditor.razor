@@ -1,0 +1,94 @@
+@implements IDisposable
+@inject WorkspaceService Service
+@using System.Text.RegularExpressions
+
+@if (_path != "" && Service.Edit != null)
+{
+    <div class="value-editor">
+        <span class="ve-path" title="@_path">@_path</span>
+        @if (!Service.CanEdit)
+        {
+            <span class="muted">Read only: the folder is opened without write access.</span>
+        }
+        else if (_why != null)
+        {
+            <span class="muted">@_why</span>
+        }
+        else
+        {
+            @if (_kind == Kind.Bool)
+            {
+                <label><input type="checkbox" checked="@_bool" @onchange="e => _bool = (bool)e.Value!" /> @(_bool ? "true" : "false")</label>
+            }
+            else
+            {
+                <input class="ve-input @(_invalid ? "bad" : "")" value="@_text" inputmode="@(_kind == Kind.Number ? "decimal" : "text")"
+                       @oninput="e => { _text = e.Value?.ToString() ?? ""; _invalid = _kind == Kind.Number && !NumberRx.IsMatch(_text.Trim()); }"
+                       @onkeydown="OnKey" />
+            }
+            <button class="btn" disabled="@_invalid" @onclick="ApplyAsync">Apply</button>
+            <button class="btn" disabled="@(_origin == Origin.Generic)" title="Remove the region's own value so the generic one shows again" @onclick="Reset">Reset</button>
+            <button class="btn" title="Set the value to NULL (the region has no value here)" @onclick="SetNone">Set NULL</button>
+            @if (_invalid) { <span class="err-text">Not a valid number</span> }
+            @if (_error != null) { <span class="err-text">@_error</span> }
+        }
+    </div>
+}
+
+@code {
+    private enum Kind { String, Number, Bool }
+    private static readonly Regex NumberRx = new(@"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$", RegexOptions.Compiled);
+
+    private string _path = "", _text = "", _key = "", _why = null!, _error = null!;
+    private bool _bool, _invalid;
+    private Kind _kind;
+    private Origin _origin;
+
+    protected override void OnInitialized() { Service.Changed += OnChanged; Sync(); }
+
+    private void OnChanged() { Sync(); _ = InvokeAsync(StateHasChanged); }
+
+    // reload the input only when the selection or the value changed from outside
+    private void Sync()
+    {
+        var edit = Service.Edit;
+        var path = Service.Columns?.CurrentPath() ?? "";
+        if (edit == null || path == "") { _path = ""; _key = ""; return; }
+        var node = edit.Find(path);
+        _path = path;
+        _why = edit.WhyNotEditable(path)!;
+        if (node == null) return;
+        _origin = node.Origin;
+        var v = node.Value ?? node.Inherited;
+        var key = path + "|" + node.Origin + "|" + (node.Value?.GetType().Name) + "|" + Text(node.Value);
+        if (key == _key) return;
+        _key = key; _error = null!; _invalid = false;
+        _kind = v switch { JBool => Kind.Bool, JNumber => Kind.Number, _ => Kind.String };
+        _bool = v is JBool b && b.Value;
+        _text = node.Value is JNull ? (node.Inherited != null ? Text(node.Inherited) : "") : Text(node.Value);
+    }
+
+    private static string Text(JNode? n) => n switch { JString s => s.Value, JNumber x => x.Raw, JBool b => b.Value ? "true" : "false", _ => "" };
+
+    private void OnKey(KeyboardEventArgs e) { if (e.Key == "Enter" && !_invalid) _ = ApplyAsync(); }
+
+    private Task ApplyAsync()
+    {
+        JNode value = _kind switch { Kind.Bool => new JBool(_bool), Kind.Number => new JNumber(_text.Trim()), _ => new JString(_text) };
+        Run(s => s.Set(_path, value));
+        return Task.CompletedTask;
+    }
+
+    private void Reset() => Run(s => s.Reset(_path));
+    private void SetNone() => Run(s => s.SetNone(_path));
+
+    private void Run(Func<EditSession, EditResult> cmd)
+    {
+        var r = Service.Apply(cmd);
+        _error = r.Ok ? null! : r.Error!;
+        _key = ""; // reload the text from the new state
+        Sync();
+    }
+
+    public void Dispose() => Service.Changed -= OnChanged;
+}

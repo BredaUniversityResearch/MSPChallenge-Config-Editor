@@ -19,6 +19,15 @@
                 <label class="switch" title="When the columns do not fit, fold the first ones into narrow strips (hover or click a strip to open it)"><input type="checkbox" @bind="_fold" /> fold columns</label>
                 <label class="switch" title="Show only the values that the region sets itself"><input type="checkbox" @bind="_hideGeneric" /> hide generic values</label>
             }
+            @if (Service.Edit != null && Service.CanEdit)
+            {
+                <span class="edit-bar">
+                    <button class="btn" disabled="@(!Service.Edit.CanUndo)" title="@Service.Edit.UndoLabel" @onclick="Service.Undo">Undo</button>
+                    <button class="btn" disabled="@(!Service.Edit.CanRedo)" title="@Service.Edit.RedoLabel" @onclick="Service.Redo">Redo</button>
+                    <button class="btn primary" disabled="@(!Service.Dirty && Service.LastSave == null)" @onclick="() => _showSave = true">Save…</button>
+                    @if (Service.Dirty) { <span class="chip c-over">unsaved</span> }
+                </span>
+            }
             @if (Service.OverridesStatus != null) { <span class="muted">@Service.OverridesStatus</span> }
             <span class="tabs">
                 <button class="tab @(_tab == "overview" ? "on" : "")" @onclick='() => _tab = "overview"'>Overview</button>
@@ -31,6 +40,20 @@
                 }
             </span>
         </div>
+    }
+    @if (Service.PendingSelect != null)
+    {
+        <div class="banner">
+            <strong>Unsaved changes in @file?.Name.</strong>
+            <button class="btn primary" @onclick="Service.SaveThenContinueAsync">Save and open</button>
+            <button class="btn" @onclick="Service.DiscardPending">Discard and open</button>
+            <button class="btn" @onclick="Service.CancelPending">Cancel</button>
+            @if (Service.LastSave is { Ok: false } f) { <span class="err-text">@f.Message</span> }
+        </div>
+    }
+    @if ((_showSave || Service.LastSave != null) && Service.Edit != null)
+    {
+        <SavePanel OnClose="CloseSave" />
     }
     @if (Service.Opening)
     {
@@ -53,6 +76,7 @@
                             OnSelect="row => Select(index, row)" OnShowRegions="row => ShowRegions(index, row)" OnOpenRegion="OpenRegion" />
             }
         </div>
+        <ValueEditor />
     }
     else if (_tab == "issues")
     {
@@ -65,6 +89,10 @@
     private bool _hideGeneric;
     private bool _fold = true;
     private int? _pinned;
+    private bool _showSave;
+    private bool? _dirtySent;
+
+    private void CloseSave() { _showSave = false; Service.ClearSave(); }
 
     // must match .col / .col.folded in editor.css
     private const int ColWidth = 360, StripWidth = 40;
@@ -109,6 +137,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        await SyncDirtyAsync();
         if (Service.SelectedWorkspace == null || _pane.Id == null || _pane.Id == _watchedId) return;
         try
         {
@@ -119,6 +148,21 @@
             _watchedId = _pane.Id;
         }
         catch (JSException) { /* no folding without the script; columns just scroll */ }
+        catch (InvalidOperationException) { }
+    }
+
+    // the browser asks before the page is closed while there are unsaved changes
+    private async Task SyncDirtyAsync()
+    {
+        var dirty = Service.Dirty;
+        if (_dirtySent == dirty) return;
+        try
+        {
+            _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/MspConfig.Editor.UI/layout.js");
+            await _module.InvokeVoidAsync("setDirty", dirty);
+            _dirtySent = dirty;
+        }
+        catch (JSException) { }
         catch (InvalidOperationException) { }
     }
 

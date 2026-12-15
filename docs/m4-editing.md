@@ -16,3 +16,14 @@
   compared (`VerificationFailed`); the file entry gets the new modified time.
 
 Not yet: lists, info properties, editing a generic (impact check), templates and the Scriban file (M4c); UI (M4b).
+
+## M4b: the UI
+
+- Edit bar in the file header: Undo, Redo (titles show the command), Save…, "unsaved" badge. Shown only for regions with a resolved
+  parent chain in a writable folder; otherwise the columns stay read only.
+- Value editor under the columns: follows the selected row. String, number (JSON number syntax) or bool input; Apply (Enter),
+  Reset (back to the generic), Set NULL. Non-editable rows show the reason.
+- Save…: lists the changed paths and the region values removed because they equal the generic; then Save. Conflict offers Overwrite,
+  errors block (see Issues).
+- Opening another file with unsaved changes asks: Save and open, Discard and open, Cancel. Closing the tab asks via `beforeunload`.
+- Columns are rebuilt after every command (`ColumnState.Rebind`), keeping the selection and the filters.

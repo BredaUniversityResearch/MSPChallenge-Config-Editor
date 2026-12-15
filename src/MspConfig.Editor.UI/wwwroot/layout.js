@@ -6,3 +6,10 @@ export function watchWidth(el, dotnet) {
     report();
     return { dispose() { ro.disconnect(); } };
 }
+
+// Asks the browser to confirm closing the page while there are unsaved changes.
+const warn = e => { e.preventDefault(); e.returnValue = ''; };
+export function setDirty(flag) {
+    window.removeEventListener('beforeunload', warn);
+    if (flag) window.addEventListener('beforeunload', warn);
+}

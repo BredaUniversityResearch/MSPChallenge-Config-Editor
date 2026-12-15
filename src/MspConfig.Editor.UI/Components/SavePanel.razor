@@ -1,0 +1,45 @@
+@inject WorkspaceService Service
+
+<div class="save-panel">
+    @if (Service.LastSave is { } r)
+    {
+        <div class="@(r.Ok ? "ok-text" : "err-text")"><strong>@r.Status</strong> @r.Message</div>
+        @if (r.Status == SaveStatus.Blocked)
+        {
+            <ul>@foreach (var i in r.Blocking) { <li>@i.Path: @i.Message</li> }</ul>
+            <p class="muted">Fix these in the Issues tab first.</p>
+        }
+        @if (r.RemovedPaths.Count > 0)
+        {
+            <div>Removed (equal to the generic):</div>
+            <ul>@foreach (var p in r.RemovedPaths) { <li>@p</li> }</ul>
+        }
+        <div class="btn-row">
+            @if (r.Status == SaveStatus.Conflict)
+            {
+                <button class="btn" @onclick="() => Service.SaveAsync(true)">Overwrite</button>
+            }
+            <button class="btn" @onclick="OnClose">Close</button>
+        </div>
+    }
+    else
+    {
+        var changed = Service.Edit!.ChangedPaths();
+        var removed = ConfigSaver.PrunePlan(Service.Edit!);
+        <div><strong>Changes to save (@changed.Count)</strong></div>
+        <ul class="save-list">@foreach (var p in changed) { <li>@p</li> }</ul>
+        @if (removed.Count > 0)
+        {
+            <div>These region values equal the generic and are removed on save:</div>
+            <ul class="save-list">@foreach (var p in removed) { <li>@string.Join("/", p)</li> }</ul>
+        }
+        <div class="btn-row">
+            <button class="btn primary" disabled="@Service.SaveBusy" @onclick="() => Service.SaveAsync(false)">@(Service.SaveBusy ? "Saving…" : "Save")</button>
+            <button class="btn" @onclick="OnClose">Cancel</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+}

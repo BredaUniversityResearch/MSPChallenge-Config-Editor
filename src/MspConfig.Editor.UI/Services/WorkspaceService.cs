@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MspConfig.Core.Merge;
 using MspConfig.Core.Documents;
 using MspConfig.Core.Store;
+using MspConfig.Core.Editing;
 
 namespace MspConfig.Editor.UI.Services;
 
@@ -35,7 +36,17 @@ public sealed class WorkspaceService
     public event Action? Changed;
 
     /// <summary>The selected file opened read only (null until it is opened, or for files that cannot be opened).</summary>
-    public OpenedConfig? Current { get; private set; }
+    public OpenedConfig? Current => Edit?.Opened ?? _current;
+    private OpenedConfig? _current;
+    /// <summary>The edit session of the open region (null when the file cannot be edited).</summary>
+    public EditSession? Edit { get; private set; }
+    public bool Dirty => Edit?.Dirty == true;
+    public bool CanEdit => Edit != null && SelectedWorkspace?.Store.Capabilities.CanWrite == true;
+    public SaveResult? LastSave { get; private set; }
+    public bool SaveBusy { get; private set; }
+    /// <summary>A selection waiting for the user to decide about the unsaved changes.</summary>
+    public PendingSelection? PendingSelect { get; private set; }
+    public sealed record PendingSelection(Workspace Ws, FileEntry? File, string? Path);
     public ColumnState? Columns { get; private set; }
     public bool Opening { get; private set; }
     /// <summary>Progress text while the regions are checked for overrides of the open generic.</summary>
@@ -58,16 +69,57 @@ public sealed class WorkspaceService
     /// <summary>Selects a file and opens its columns along a path ("/" separated keys) once it is loaded.</summary>
     public void SelectAt(Workspace w, FileEntry file, string path)
     {
-        Select(w, file);
+        if (Guard(w, file, path)) return;
+        SelectCore(w, file);
         _pendingPath = path;
     }
 
     public void Select(Workspace w, FileEntry? file)
     {
+        if (Guard(w, file, null)) return;
+        SelectCore(w, file);
+    }
+
+    // with unsaved changes another file waits for the user's answer; the same file only moves inside the columns
+    private bool Guard(Workspace w, FileEntry? file, string? path)
+    {
+        if (!Dirty) return false;
+        if (w == SelectedWorkspace && file == SelectedFile)
+        {
+            if (path != null) { Columns?.OpenPath(path); Changed?.Invoke(); }
+            return true;
+        }
+        PendingSelect = new PendingSelection(w, file, path);
+        Changed?.Invoke();
+        return true;
+    }
+
+    public void CancelPending() { PendingSelect = null; Changed?.Invoke(); }
+
+    public void DiscardPending()
+    {
+        if (PendingSelect is not { } p) return;
+        Edit = null; // drops the changes
+        if (p.Path != null && p.File != null) SelectAt(p.Ws, p.File, p.Path); else Select(p.Ws, p.File);
+    }
+
+    public async Task SaveThenContinueAsync()
+    {
+        if (PendingSelect is not { } p) return;
+        await SaveAsync(false);
+        if (Dirty) return; // not saved: stay, the message says why
+        if (p.Path != null && p.File != null) SelectAt(p.Ws, p.File, p.Path); else Select(p.Ws, p.File);
+    }
+
+    private void SelectCore(Workspace w, FileEntry? file)
+    {
         _pendingPath = null;
+        PendingSelect = null;
+        LastSave = null;
+        Edit = null;
         SelectedWorkspace = w;
         SelectedFile = file;
-        Current = null;
+        _current = null;
         Columns = null;
         Changed?.Invoke();
         if (file != null && file.Status == ClassifyStatus.Done && file.Kind != ConfigKind.Other) _ = OpenCurrentAsync(w, file);
@@ -87,13 +139,46 @@ public sealed class WorkspaceService
             opened.Issues.Add(new Issue(IssueSeverity.Error, "open_failed", "", e.Message));
         }
         if (version != _openVersion) return; // another file was selected meanwhile
-        Current = opened;
+        _current = opened;
+        Edit = EditSession.Open(opened);
         Columns = new ColumnState(opened);
         if (_pendingPath != null) { Columns.OpenPath(_pendingPath); _pendingPath = null; }
         Opening = false;
         OverridesStatus = null;
         Changed?.Invoke();
         if (opened.Entry.Kind == ConfigKind.Generic && !opened.Entry.IsTemplate) await BuildOverridesAsync(w, opened, version);
+    }
+
+    /// <summary>Runs an edit command, then redraws the columns from the re-merged config.</summary>
+    public EditResult Apply(Func<EditSession, EditResult> command)
+    {
+        if (Edit == null || !CanEdit) return EditResult.Fail("This file cannot be edited.");
+        var r = command(Edit);
+        if (r.Ok) { LastSave = null; Rebind(); }
+        return r;
+    }
+
+    public void ClearSave() { LastSave = null; Changed?.Invoke(); }
+
+    public void Undo() { if (Edit?.Undo() == true) { LastSave = null; Rebind(); } }
+    public void Redo() { if (Edit?.Redo() == true) { LastSave = null; Rebind(); } }
+
+    private void Rebind()
+    {
+        if (Edit != null) Columns?.Rebind(Edit.Opened);
+        Changed?.Invoke();
+    }
+
+    public async Task SaveAsync(bool overwrite)
+    {
+        var w = SelectedWorkspace;
+        if (Edit == null || w == null || SaveBusy) return;
+        SaveBusy = true;
+        Changed?.Invoke();
+        try { LastSave = await ConfigSaver.SaveAsync(Edit, w.Set, overwrite); }
+        catch (Exception e) when (e is not OperationCanceledException) { LastSave = new SaveResult(SaveStatus.Failed, e.Message, Array.Empty<string>(), Array.Empty<Issue>()); }
+        SaveBusy = false;
+        Rebind();
     }
 
     private async Task BuildOverridesAsync(Workspace w, OpenedConfig opened, int version)
@@ -177,7 +262,7 @@ public sealed class WorkspaceService
     {
         w.Cancel.Cancel();
         _all.Remove(w);
-        if (SelectedWorkspace == w) { SelectedWorkspace = null; SelectedFile = null; Current = null; Columns = null; }
+        if (SelectedWorkspace == w) { SelectedWorkspace = null; SelectedFile = null; _current = null; Edit = null; Columns = null; }
         Changed?.Invoke();
     }
 }
