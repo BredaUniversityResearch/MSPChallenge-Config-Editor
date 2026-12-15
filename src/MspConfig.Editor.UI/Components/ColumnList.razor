@@ -34,7 +34,7 @@
         else if (Visible.Count > 150)
         {
             <Virtualize Items="Visible" Context="row" ItemSize="26">
-                <RowView Row="row" Path="PathOf(row)" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
+                <RowView Row="row" Path="@PathOf(row)" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
                          OverrideCount="CountFor(row)" CanShowRegions="HasOwn(row)" OnShowRegions="() => OnShowRegions.InvokeAsync(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             </Virtualize>
         }
@@ -42,7 +42,7 @@
         {
             @foreach (var row in Visible)
             {
-                <RowView Row="row" Path="PathOf(row)" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
+                <RowView Row="row" Path="@PathOf(row)" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
                          OverrideCount="CountFor(row)" CanShowRegions="HasOwn(row)" OnShowRegions="() => OnShowRegions.InvokeAsync(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             }
         }

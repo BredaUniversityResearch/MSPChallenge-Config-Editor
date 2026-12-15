@@ -19,6 +19,11 @@
                 <label class="switch" title="When the columns do not fit, fold the first ones into narrow strips (hover or click a strip to open it)"><input type="checkbox" @bind="_fold" /> fold columns</label>
                 <label class="switch" title="Show only the values that the region sets itself"><input type="checkbox" @bind="_hideGeneric" /> hide generic values</label>
             }
+            @if (cur is { ShowLabels: true })
+            {
+                @if (Service.Edit == null) { <span class="chip c-same" title="The parent chain of this region did not resolve, see Issues">read only: no edit session</span> }
+                else if (!Service.CanEdit) { <span class="chip c-same" title="@(ws.Store.Capabilities.Description)">read only: folder opened without write access</span> }
+            }
             @if (Service.Edit != null && Service.CanEdit)
             {
                 <span class="edit-bar">
