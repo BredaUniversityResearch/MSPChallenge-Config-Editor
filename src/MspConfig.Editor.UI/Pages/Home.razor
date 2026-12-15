@@ -11,13 +11,13 @@
     @if (!_sideOpen)
     {
         <div class="side-strip">
-            <button class="collapse" @onclick="ToggleSide" title="Show the file panel">&gt;</button>
+            <button class="collapse" @onclick="ToggleSide" title="Show the file panel">&rsaquo;</button>
             <span class="side-label">Files@(Service.SelectedFile != null ? " › " + Service.SelectedFile.Name : "")</span>
         </div>
     }
     <aside class="side">
         <div class="side-head">
-            <button class="collapse" @onclick="ToggleSide" title="Collapse the file panel">&lt;</button>
+            <button class="collapse" @onclick="ToggleSide" title="Collapse the file panel">&lsaquo;</button>
         </div>
         <div class="toolbar">
             @if (_serverRoots.Count > 0)
