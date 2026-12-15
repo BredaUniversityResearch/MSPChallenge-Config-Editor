@@ -20,13 +20,28 @@ public sealed class OverrideIndex
 {
     private sealed record RegionData(FileEntry Entry, JObject Final, Dictionary<int, int> LayerIndex);
 
-    private readonly Dictionary<string, List<RegionValue>> _at = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _below = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _redundantBelow = new(StringComparer.Ordinal);
+    /// <summary>What one region contributed; reused by a later build while the region file is unchanged.</summary>
+    private sealed class Part(string stamp)
+    {
+        public string Stamp { get; } = stamp;
+        public RegionData? Data { get; set; }
+        public List<(string GPath, RegionValue Value)> Values { get; } = new();
+    }
+
+    private Dictionary<string, List<RegionValue>> _at = new(StringComparer.Ordinal);
+    private Dictionary<string, int> _below = new(StringComparer.Ordinal);
+    private Dictionary<string, int> _redundantBelow = new(StringComparer.Ordinal);
     private readonly List<RegionData> _regions = new();
+    private readonly Dictionary<string, Part> _parts = new(StringComparer.Ordinal);
+    private Part? _current;
+    private string _genericsStamp = "";
     private List<JObject> _gmeta = new();
 
     public int RegionsChecked { get; private set; }
+    /// <summary>How many regions of the last build were read again (the others came from the cache).</summary>
+    public int RegionsRebuilt { get; private set; }
+
+    private static string Stamp(FileEntry e) => $"{e.Path}|{e.LastModified}|{e.Size}";
 
     /// <summary>The regions that set something at this path (overridden, null or redundant).</summary>
     public IReadOnlyList<RegionValue> At(string path) =>
@@ -88,6 +103,12 @@ public sealed class OverrideIndex
 
     private void Add(string path, RegionValue o)
     {
+        _current?.Values.Add((path, o));
+        Link(path, o);
+    }
+
+    private void Link(string path, RegionValue o)
+    {
         if (!_at.TryGetValue(path, out var l)) _at[path] = l = new();
         l.Add(o);
         var counts = o.Kind == RegionValueKind.Redundant ? _redundantBelow : _below;
@@ -99,31 +120,64 @@ public sealed class OverrideIndex
         }
     }
 
+    /// <summary>
+    /// Builds the index. With the index of an earlier build of the same generic as <paramref name="previous"/>, only
+    /// the regions whose file changed since are read again; when any generic changed, everything is.
+    /// </summary>
     public static async Task<OverrideIndex> BuildAsync(ConfigSet set, FileEntry generic, JObject genericDoc,
-        Action<int, int>? progress = null, CancellationToken ct = default)
+        Action<int, int>? progress = null, CancellationToken ct = default, OverrideIndex? previous = null)
     {
         var index = new OverrideIndex();
         var regions = set.UsedBy(generic.Name).Where(e => e.Kind == ConfigKind.Region).ToList();
         var gmeta = genericDoc.GetObject("datamodel")?.GetArray("meta")?.Items.OfType<JObject>().ToList() ?? new();
         index._gmeta = gmeta;
+        index._genericsStamp = string.Join(";", set.Entries.Where(e => e.Kind == ConfigKind.Generic).OrderBy(e => e.Path, StringComparer.Ordinal).Select(Stamp));
+        var reuse = previous != null && previous._genericsStamp == index._genericsStamp;
         var byName = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < gmeta.Count; i++)
             if (Php.IsSet(gmeta[i], "msp_config_generic_name")) byName.TryAdd(Php.Str(gmeta[i].Get("msp_config_generic_name")), i);
 
-        for (var r = 0; r < regions.Count; r++)
+        var todo = regions.Where(r => !reuse || !previous!._parts.TryGetValue(r.Path, out var old) || old.Stamp != Stamp(r)).ToList();
+        var done = 0;
+        foreach (var region in regions)
         {
             ct.ThrowIfCancellationRequested();
-            progress?.Invoke(r, regions.Count);
+            if (reuse && previous!._parts.TryGetValue(region.Path, out var old) && old.Stamp == Stamp(region))
+            {
+                index._parts[region.Path] = old;
+                continue;
+            }
+            progress?.Invoke(done++, todo.Count);
             await Task.Yield();
             OpenedConfig opened;
-            try { opened = await ConfigOpener.OpenAsync(set, regions[r], ct); }
-            catch (Exception e) when (e is not OperationCanceledException) { continue; }
+            // the stamp is taken before the read: a change during it shows up as stale next time
+            var part = new Part(Stamp(region));
+            try { opened = await ConfigOpener.OpenAsync(set, region, ct); }
+            catch (Exception e) when (e is not OperationCanceledException) { index._parts[region.Path] = part; continue; }
+            index.RegionsRebuilt++;
+            index._parts[region.Path] = part;
             if (opened.View == null || !opened.ShowLabels) continue;
-            index.RegionsChecked++;
-            index.Collect(opened, regions[r], gmeta, byName);
+            index._current = part;
+            index.Collect(opened, region, gmeta, byName);
+            index._current = null;
         }
-        progress?.Invoke(regions.Count, regions.Count);
+        progress?.Invoke(todo.Count, todo.Count);
+        index.Assemble(regions);
         return index;
+    }
+
+    // the lookups are rebuilt from the parts (cheap), in the order of the region list
+    private void Assemble(List<FileEntry> regions)
+    {
+        _at = new(StringComparer.Ordinal); _below = new(StringComparer.Ordinal); _redundantBelow = new(StringComparer.Ordinal);
+        _regions.Clear();
+        RegionsChecked = 0;
+        foreach (var r in regions)
+        {
+            if (!_parts.TryGetValue(r.Path, out var part)) continue;
+            if (part.Data != null) { _regions.Add(part.Data); RegionsChecked++; }
+            foreach (var (gpath, value) in part.Values) Link(gpath, value);
+        }
     }
 
     private void Collect(OpenedConfig opened, FileEntry region, List<JObject> gmeta, Dictionary<string, int> byName)
@@ -131,7 +185,7 @@ public sealed class OverrideIndex
         var dm = opened.View!.Find("datamodel");
         if (dm?.Children == null) return;
         var layerIndex = new Dictionary<int, int>();
-        _regions.Add(new RegionData(region, opened.Final, layerIndex));
+        _current!.Data = new RegionData(region, opened.Final, layerIndex);
         var rmeta = opened.Document.GetObject("datamodel")?.GetArray("meta")?.Items.OfType<JObject>().ToList() ?? new();
         foreach (var child in dm.Children)
         {

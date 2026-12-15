@@ -182,6 +182,38 @@ public class OverrideIndexTests
     }
 
     [Fact]
+    public async Task A_rebuild_reads_only_the_changed_regions_and_everything_when_a_generic_changed()
+    {
+        var store = new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", Region).Add("r2.json", Region2).Add("r3.json", Region3);
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var g = set.Find("gen.json")!;
+        var first = await OverrideIndex.BuildAsync(set, g, P(Generic));
+        Assert.Equal(3, first.RegionsRebuilt);
+
+        var same = await OverrideIndex.BuildAsync(set, g, P(Generic), previous: first);
+        Assert.Equal(0, same.RegionsRebuilt);
+        Assert.Equal(first.RegionsChecked, same.RegionsChecked);
+        Assert.Equal(first.At("datamodel/meta/0/layer_short").Count, same.At("datamodel/meta/0/layer_short").Count);
+
+        store.Add("r2.json", Region2 + " ");
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        g = set.Find("gen.json")!;
+        var one = await OverrideIndex.BuildAsync(set, g, P(Generic), previous: same);
+        Assert.Equal(1, one.RegionsRebuilt);
+        Assert.Equal(first.At("datamodel/meta/0/layer_short").Count, one.At("datamodel/meta/0/layer_short").Count);
+
+        store.Add("gen.json", Generic + " ");
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        g = set.Find("gen.json")!;
+        var all = await OverrideIndex.BuildAsync(set, g, P(Generic), previous: one);
+        Assert.Equal(3, all.RegionsRebuilt);
+    }
+
+    [Fact]
     public async Task Regions_that_override_a_value_are_listed_for_it()
     {
         var idx = await Index();

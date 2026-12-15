@@ -12,6 +12,8 @@ public sealed class Workspace(IConfigStore store, string label)
     public IConfigStore Store { get; } = store;
     public ConfigSet Set { get; } = new(store);
     public string Label { get; } = label;
+    /// <summary>The override index per generic file path; later builds only read the regions that changed.</summary>
+    public Dictionary<string, OverrideIndex> OverrideCache { get; } = new(StringComparer.Ordinal);
     public TreeNode? Tree { get; internal set; }
     public bool Scanning { get; internal set; } = true;
     public int Done { get; internal set; }
@@ -193,12 +195,14 @@ public sealed class WorkspaceService
                 await Task.Delay(300);
                 if (version != _openVersion) return;
             }
+            w.OverrideCache.TryGetValue(opened.Entry.Path, out var cached);
             var index = await OverrideIndex.BuildAsync(w.Set, opened.Entry, opened.Document, (done, total) =>
             {
                 if (version != _openVersion) return;
                 OverridesStatus = total == 0 ? null : $"Checking regions for overrides {done}/{total}";
                 Changed?.Invoke();
-            });
+            }, default, cached);
+            w.OverrideCache[opened.Entry.Path] = index; // a finished build is worth keeping even if the user moved on
             if (version != _openVersion) return;
             Columns?.SetOverrides(index);
         }
