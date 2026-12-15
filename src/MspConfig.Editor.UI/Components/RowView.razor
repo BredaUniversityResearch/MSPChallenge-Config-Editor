@@ -10,6 +10,10 @@
               @onclick="OnChipClick" @onclick:stopPropagation="CanShowRegions">@OverrideCount @(OverrideCount == 1 ? "override" : "overrides")</span>
     }
     <Chip Node="Row" Show="ShowLabels" GenericName="GenericName" />
+    @if (_field?.OverridableForced == true && Row.Origin == Origin.Overridden)
+    {
+        <span class="chip c-incorrect" title="By design a region does not override this field: change the value back to the generic one">should not be overridden</span>
+    }
     @if (ViewTree.HasScribanBelow(Row)) { <span class="chip c-scriban" title="Contains Scriban fields (//scriban_...) below this row">scriban</span> }
     @if (Row.Origin == Origin.None)
     {
@@ -22,7 +26,7 @@
         {
             <select class="inline-edit" title="@FieldTip" @onchange="OnPick">
                 @if (Row.Origin == Origin.None) { <option value="" selected></option> }
-                @foreach (var o in Options) { <option value="@o" selected="@(o == Initial && Row.Origin != Origin.None)">@o</option> }
+                @foreach (var o in Options) { <option value="@o" selected="@(o == Initial && Row.Origin != Origin.None)">@Label(o)</option> }
             </select>
         }
         else if (Control == Ctl.Flag)
@@ -152,8 +156,8 @@
 
     // what the schema knows about the field picks the control; without it the value's own type does
     private Ctl Control =>
-        _field?.Enum is { Count: > 0 } ? Ctl.Select
-        : _field?.IsFlag == true && _kind == Kind.Number ? Ctl.Flag
+        _field?.IsFlag == true && _kind == Kind.Number ? Ctl.Flag // a 0/1 enum with x-widget checkbox is a checkbox, not a list
+        : _field?.Enum is { Count: > 0 } ? Ctl.Select
         : _field?.IsColor == true && _kind == Kind.String ? Ctl.Color
         : _kind == Kind.Bool ? Ctl.Bool : Ctl.Text;
     private string? FieldTip => _field?.Description;
@@ -166,12 +170,26 @@
             return list;
         }
     }
+    // the schema may give labels for the values (x-enum-labels): the stored value stays the same, "" is shown as its label
+    private string Label(string value)
+    {
+        var values = _field?.Enum;
+        if (values == null || _field!.EnumLabels is not { } labels) return value;
+        for (var i = 0; i < values.Count && i < labels.Count; i++)
+            if (EnumText(values[i]) == value) return labels[i] == value ? value : $"{labels[i]} ({(value == "" ? "empty" : value)})";
+        return value;
+    }
     private static string EnumText(JNode n) => n switch { JString s => s.Value, JNumber x => x.Raw, JBool b => b.Value ? "true" : "false", _ => n.ToString() };
     private string ColorHex => HexRx.IsMatch(Initial) ? Initial[..7].ToLowerInvariant() : "#000000";
 
     private bool IsLeaf => Row.Children == null && Row.Value is not (JObject or JArray);
     // an inline field for single values of a region or generic that can be saved; other rows only show the value
-    private bool Editable => Path != null && IsLeaf && Service.CanEdit && Service.Edit!.WhyNotEditable(Path) == null;
+    private bool Editable => Path != null && IsLeaf && Service.CanEdit && Service.Edit!.WhyNotEditable(Path) == null && OverrideAllowed;
+    // in a region, a value of the generic can only be replaced when the schema allows it (x-overridable); a field that is
+    // already overridden against the design (x-overridable-forced) can be changed or reset, not overridden anew
+    private bool OverrideAllowed =>
+        Service.Edit!.IsGeneric || _field == null || Row.Origin is not (Origin.Generic or Origin.Overridden)
+        || _field.Overridable || (_field.OverridableForced && Row.Origin == Origin.Overridden);
     private bool Inline => Editable;
     private JNode? Typed => Row.Value is null or JNull ? Row.Inherited : Row.Value;
     private Kind CurrentKind => Typed switch { JBool => Kind.Bool, JNumber => Kind.Number, _ => Kind.String };

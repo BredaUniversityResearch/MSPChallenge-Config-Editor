@@ -93,4 +93,25 @@ public class FieldSchemaTests
         Assert.Contains("string", real.Lookup("datamodel/meta/0/layer_type/0/lineColor")!.Types);
         Assert.Contains("number", real.Lookup("datamodel/meta/0/layer_active")!.Types);
     }
+
+    [Fact]
+    public void Overridable_flags_count_for_everything_below_the_field_and_the_nearest_one_wins()
+    {
+        var schema = FieldSchema.Parse("""
+        { "type": "object", "properties": { "datamodel": { "type": "object", "properties": {
+          "free": { "type": "object", "x-overridable": true, "properties": {
+              "inner": { "type": "string" }, "bad": { "type": "string", "x-overridable-forced": true } } },
+          "fixed": { "type": "object", "x-overridable-forced": true, "properties": { "inner": { "type": "string" } } },
+          "plain": { "type": "string" } } } } }
+        """);
+
+        Assert.True(schema.Lookup("datamodel/free")!.Overridable);
+        Assert.True(schema.Lookup("datamodel/free/inner")!.Overridable);
+        Assert.True(schema.Lookup("datamodel/free/bad")!.OverridableForced);
+        Assert.False(schema.Lookup("datamodel/free/bad")!.Overridable);
+        Assert.True(schema.Lookup("datamodel/fixed/inner")!.OverridableForced);
+        var plain = schema.Lookup("datamodel/plain")!;
+        Assert.False(plain.Overridable);
+        Assert.False(plain.OverridableForced);
+    }
 }

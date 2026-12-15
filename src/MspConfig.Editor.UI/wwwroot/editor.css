@@ -125,3 +125,5 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .cap.link:hover { text-decoration: underline; }
 .row.pending-row { position: relative; z-index: 95; background: #fff8e0; }
 .row-confirm { position: relative; z-index: 95; display: flex; gap: 6px; padding: 4px 8px; background: #fff8e0; border-bottom: 1px solid #e6d9a8; }
+
+.chip.c-incorrect { background: #fde8e8; color: #9b1c1c; border-color: #f5b5b5; }

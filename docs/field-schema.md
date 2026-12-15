@@ -11,3 +11,16 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
 - **Read subset:** `properties`, `patternProperties`, `items` (also the tuple form), local `$ref`, `oneOf`/`anyOf` at the field itself.
 - **Not used for:** the merge rules (C#, golden tests), and no validation of whole files (the config tools do that).
 - **Shown:** `schema <hash>` under "refresh list"; hover for the source.
+
+## Extra keywords (schema 2)
+- `x-enum-labels`: display labels for a numeric `enum` (same order). A `""` enum value means "none".
+- `x-reference: "layer"`: dropdown of the layer names of the config itself (`layer_name`s; in a generic `msp_config_generic_name`).
+- `x-options-file`: dropdown fed by a line-delimited file in the data folder (`/app/data`, `GET /api/options/{name}`).
+  Not a hard enum: a value that is not listed stays visible. On an array, put it on `items` (e.g. `layer_tags`).
+- `x-group`: section title shown above the first field of a group (layer items).
+- `x-format: "url"` with a `pattern`; `type: "integer"` -> integer-only validation; `x-widget: "checkbox"` on `enum [0,1]`.
+- `x-overridable: true`: by design a region may give its own value for this field (and everything below it).
+- `x-overridable-forced: true`: not by design, but regions override it in the data. The editor shows "should not be overridden"
+  on such a value and allows changing or resetting it, not overriding it anew. Remove the flag once the data matches the generic.
+- A field with neither flag is not overridden by a region: in a region file the editor shows the generic value read-only.
+  The nearest flag wins; a flag counts for everything below the field.

@@ -10,13 +10,17 @@
     <span class="cap link" title="Open @Value.RegionPath at this value" @onclick="OpenRegion">@Value.RegionName</span>
     @if (Value.Kind == RegionValueKind.Overridden) { <span class="chip c-over" title="The region sets its own value">overridden</span> }
     else if (Value.Kind == RegionValueKind.Null) { <span class="chip c-none" title="The region switches the generic value off">none</span> }
+    @if (_field?.OverridableForced == true && Value.Kind is RegionValueKind.Overridden or RegionValueKind.Null)
+    {
+        <span class="chip c-incorrect" title="By design a region does not override this field: change the value back to the generic one">should not be overridden</span>
+    }
     @if (Editable)
     {
         @if (Control == Ctl.Select)
         {
             <select class="inline-edit" title="@_field?.Description" disabled="@(Service.RegionBusy)" @onchange="OnPick">
                 @if (Value.Kind == RegionValueKind.Null) { <option value="" selected></option> }
-                @foreach (var o in Options) { <option value="@o" selected="@(o == Shown && Value.Kind != RegionValueKind.Null)">@o</option> }
+                @foreach (var o in Options) { <option value="@o" selected="@(o == Shown && Value.Kind != RegionValueKind.Null)">@Label(o)</option> }
             </select>
         }
         else if (Control == Ctl.Flag)
@@ -66,6 +70,7 @@
     private bool Editable =>
         Value.ViewPath != null && Service.SelectedWorkspace?.Store.Capabilities.CanWrite == true
         && Value.Kind != RegionValueKind.Redundant
+        && (_field == null || _field.Overridable || (_field.OverridableForced && Value.Kind is RegionValueKind.Overridden or RegionValueKind.Null))
         && (Value.Kind == RegionValueKind.Null || Value.Value is JString or JNumber or JBool);
 
     private bool Linked => !Editable && Value.ViewPath != null && Value.Kind == RegionValueKind.Overridden && Value.Value is JObject { Count: > 0 } or JArray { Count: > 0 };
@@ -74,8 +79,8 @@
     private bool IsBool => Value.Value is JBool;
 
     private Ctl Control =>
-        _field?.Enum is { Count: > 0 } ? Ctl.Select
-        : _field?.IsFlag == true && IsNumber ? Ctl.Flag
+        _field?.IsFlag == true && IsNumber ? Ctl.Flag // a 0/1 enum with x-widget checkbox is a checkbox, not a list
+        : _field?.Enum is { Count: > 0 } ? Ctl.Select
         : IsBool ? Ctl.Bool : Ctl.Text;
 
     private string Shown => Pending?.Shown ?? Value.Value switch { JString s => s.Value, JNumber n => n.Raw, JBool b => b.Value ? "true" : "false", _ => "" };
@@ -90,6 +95,15 @@
         }
     }
 
+    // the schema may give labels for the values (x-enum-labels): the stored value stays the same
+    private string Label(string value)
+    {
+        var values = _field?.Enum;
+        if (values == null || _field!.EnumLabels is not { } labels) return value;
+        for (var i = 0; i < values.Count && i < labels.Count; i++)
+            if (EnumText(values[i]) == value) return labels[i] == value ? value : $"{labels[i]} ({(value == "" ? "empty" : value)})";
+        return value;
+    }
     private static string EnumText(JNode n) => n switch { JString s => s.Value, JNumber x => x.Raw, JBool b => b.Value ? "true" : "false", _ => n.ToString() };
 
     private void Stage(JNode value, string shown)

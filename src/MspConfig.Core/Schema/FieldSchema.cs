@@ -6,11 +6,19 @@ using MspConfig.Core.Json;
 
 namespace MspConfig.Core.Schema;
 
-/// <summary>What the schema says about one field. Format comes from "x-format" (or "format"), Widget from "x-widget".</summary>
+/// <summary>
+/// What the schema says about one field. Overridable ("x-overridable"): by design a region may give its own value.
+/// OverridableForced ("x-overridable-forced"): not by design, but regions do override it in the data. It may stay overridden
+/// (and be reset), but is not to be overridden anew. A field with neither flag is never overridden by a region.
+/// Format comes from "x-format" (or "format"), Widget from "x-widget".
+/// </summary>
 public sealed record FieldInfo(
     IReadOnlyList<string> Types, IReadOnlyList<JNode>? Enum, string? Format, string? Pattern,
-    double? Minimum, double? Maximum, string? Widget, string? Description)
+    double? Minimum, double? Maximum, string? Widget, string? Description,
+    IReadOnlyList<string>? EnumLabels = null, string? Reference = null, string? OptionsFile = null, string? Group = null,
+    bool Overridable = false, bool OverridableForced = false)
 {
+    public bool IsInteger => Types.Contains("integer");
     public bool IsColor => Format == "color" || Widget == "color";
     public bool IsFlag => Widget == "checkbox";
 }
@@ -37,12 +45,16 @@ public sealed class FieldSchema
     public FieldInfo? Lookup(string path)
     {
         var node = Resolve(_root);
+        bool overridable = false, forced = false;
         foreach (var step in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             node = node == null ? null : Resolve(Step(node, step));
             if (node == null) return null;
+            // the flags on a field count for everything below it; the nearest one wins
+            if (node.Get("x-overridable") is JBool o) { overridable = o.Value; forced = false; }
+            if (node.Get("x-overridable-forced") is JBool f) { forced = f.Value; overridable = false; }
         }
-        return Describe(node!);
+        return Describe(node!) with { Overridable = overridable, OverridableForced = forced };
     }
 
     private JObject? Step(JObject n, string step)
@@ -93,8 +105,13 @@ public sealed class FieldSchema
         }
         return new FieldInfo(
             types, values, n.GetString("x-format") ?? n.GetString("format"), n.GetString("pattern"),
-            min, max, n.GetString("x-widget"), n.GetString("description") ?? n.GetString("title"));
+            min, max, n.GetString("x-widget"), n.GetString("description") ?? n.GetString("title"),
+            n.GetArray("x-enum-labels")?.Items.OfType<JString>().Select(x => x.Value).ToList(),
+            n.GetString("x-reference"), n.GetString("x-options-file") ?? ItemsString(n, "x-options-file"), n.GetString("x-group"));
     }
+
+    private JObject? ItemsOf(JObject n) => Resolve(n.Get("items") as JObject);
+    private string? ItemsString(JObject n, string key) => ItemsOf(n)?.GetString(key);
 
     private IEnumerable<JObject> Alternatives(JObject n) =>
         new[] { "oneOf", "anyOf" }.SelectMany(k => n.GetArray(k)?.Items.OfType<JObject>().Select(a => Resolve(a) ?? a) ?? Enumerable.Empty<JObject>());
