@@ -20,7 +20,7 @@
     {
         @if (Control == Ctl.Select)
         {
-            <select class="inline-edit" title="@FieldTip" @onchange="OnSelect">
+            <select class="inline-edit" title="@FieldTip" @onchange="OnPick">
                 @if (Row.Origin == Origin.None) { <option value="" selected></option> }
                 @foreach (var o in Options) { <option value="@o" selected="@(o == Initial && Row.Origin != Origin.None)">@o</option> }
             </select>
@@ -171,7 +171,7 @@
         return null;
     }
 
-    private void OnSelect(ChangeEventArgs e)
+    private void OnPick(ChangeEventArgs e)
     {
         var text = e.Value?.ToString() ?? string.Empty;
         if (text == "") return;
