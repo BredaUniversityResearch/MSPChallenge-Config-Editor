@@ -3,7 +3,7 @@
 <div class="save-panel">
     @if (Service.LastSave is { } r)
     {
-        <div class="@(r.Ok ? "ok-text" : "err-text")"><strong>@r.Status</strong> @r.Message</div>
+        <div class="@(r.Ok ? "ok-text" : "err-text")">@if (!r.Ok) { <strong>@r.Status</strong> } @r.Message</div>
         @if (r.Status == SaveStatus.Blocked)
         {
             <ul>@foreach (var i in r.Blocking) { <li>@i.Path: @i.Message</li> }</ul>

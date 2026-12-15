@@ -30,7 +30,7 @@
                 <span class="edit-bar">
                     <button class="btn" disabled="@(!Service.Edit.CanUndo)" title="@Service.Edit.UndoLabel" @onclick="Service.Undo">Undo</button>
                     <button class="btn" disabled="@(!Service.Edit.CanRedo)" title="@Service.Edit.RedoLabel" @onclick="Service.Redo">Redo</button>
-                    <button class="btn primary" disabled="@(!Service.Dirty && Service.LastSave == null)" @onclick="() => _showSave = true">Save…</button>
+                    <button class="btn primary" disabled="@(!Service.Dirty)" @onclick="OpenSave">Save…</button>
                     @if (Service.Dirty) { <span class="chip c-over">unsaved</span> }
                 </span>
             }
@@ -98,6 +98,8 @@
     private int? _pinned;
     private bool _showSave;
     private bool? _dirtySent;
+
+    private void OpenSave() { Service.ClearSave(); _showSave = true; } // a confirmation of an earlier save goes away
 
     private void CloseSave() { _showSave = false; Service.ClearSave(); }
 
