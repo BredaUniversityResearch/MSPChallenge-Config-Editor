@@ -103,3 +103,15 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .save-panel { padding: 8px 10px; border: 1px solid #c3cad4; border-radius: 4px; background: #fff; margin: 6px 0; }
 .save-list { max-height: 160px; overflow: auto; font-family: monospace; font-size: 12px; margin: 4px 0; }
 .btn-row { display: flex; gap: 6px; margin-top: 6px; }
+
+/* inline editing and the row menu */
+.inline-edit { flex: 1; min-width: 40px; height: 16px; font: inherit; font-size: 12px; padding: 0 4px; border: 1px solid #c3cad4; border-radius: 3px; background: #fff; }
+.inline-edit.bad { border-color: #a31515; background: #fde6e6; }
+.inline-check { margin: 0; }
+.burger { margin-left: auto; border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; color: #4a5568; visibility: hidden; }
+.row:hover .burger, .row.selected .burger { visibility: visible; }
+.menu-backdrop { position: fixed; inset: 0; z-index: 90; }
+.menu { position: fixed; z-index: 91; min-width: 150px; display: flex; flex-direction: column; background: #fff; border: 1px solid #c3cad4; border-radius: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); white-space: normal; }
+.menu button { text-align: left; border: 0; background: none; font: inherit; font-size: 13px; padding: 8px 12px; cursor: pointer; }
+.menu button:hover { background: #eef1f5; }
+@media (hover: none) { .burger { visibility: visible; } }

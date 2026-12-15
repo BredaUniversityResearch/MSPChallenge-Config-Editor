@@ -27,3 +27,11 @@ Not yet: lists, info properties, editing a generic (impact check), templates and
   errors block (see Issues).
 - Opening another file with unsaved changes asks: Save and open, Discard and open, Cancel. Closing the tab asks via `beforeunload`.
 - Columns are rebuilt after every command (`ColumnState.Rebind`), keeping the selection and the filters.
+
+### Inline editing (replaces the footer editor)
+
+- Single values of a region show an input in the row (checkbox for booleans); Enter or leaving the field applies. Numbers use JSON
+  number syntax (red border when invalid). Rows that cannot be edited, and all rows of a generic, show the plain value.
+- The `⋮` button on a value row (hover, selected row, always on touch screens) opens a menu. Region rows: Reset to generic (not for
+  values that come from the generic), Set NULL, Copy value, Paste value (after a copy). Generic rows: Copy value.
+- The footer only shows the path of the selected row.

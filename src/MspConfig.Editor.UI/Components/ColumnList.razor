@@ -33,7 +33,7 @@
         else if (Visible.Count > 150)
         {
             <Virtualize Items="Visible" Context="row" ItemSize="26">
-                <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
+                <RowView Row="row" Path="PathOf(row)" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
                          OverrideCount="CountFor(row)" CanShowRegions="HasOwn(row)" OnShowRegions="() => OnShowRegions.InvokeAsync(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             </Virtualize>
         }
@@ -41,7 +41,7 @@
         {
             @foreach (var row in Visible)
             {
-                <RowView Row="row" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
+                <RowView Row="row" Path="PathOf(row)" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
                          OverrideCount="CountFor(row)" CanShowRegions="HasOwn(row)" OnShowRegions="() => OnShowRegions.InvokeAsync(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             }
         }
@@ -109,6 +109,8 @@
         Overrides?.At(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true;
 
     private int CountFor(ViewNode row) => Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
+
+    private string PathOf(ViewNode row) => Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key;
 
     private static string ValueClass(JNode? v) => v switch { JString => "str", JNumber => "num", JBool => "bool", _ => "obj" };
 }

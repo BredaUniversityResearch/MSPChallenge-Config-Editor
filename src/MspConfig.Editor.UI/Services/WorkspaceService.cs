@@ -44,6 +44,8 @@ public sealed class WorkspaceService
     private OpenedConfig? _current;
     /// <summary>The edit session of the open region (null when the file cannot be edited).</summary>
     public EditSession? Edit { get; private set; }
+    /// <summary>The text of the last "Copy value" (paste works inside the app even when the browser blocks the clipboard).</summary>
+    public string? Clipboard { get; set; }
     public bool Dirty => Edit?.Dirty == true;
     public bool CanEdit => Edit != null && SelectedWorkspace?.Store.Capabilities.CanWrite == true;
     public SaveResult? LastSave { get; private set; }

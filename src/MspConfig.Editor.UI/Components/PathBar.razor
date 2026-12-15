@@ -1,0 +1,14 @@
+@implements IDisposable
+@inject WorkspaceService Service
+
+@{ var path = Service.Columns?.CurrentPath() ?? ""; }
+@if (path != "")
+{
+    <div class="value-editor"><span class="ve-path" title="@path">@path</span></div>
+}
+
+@code {
+    protected override void OnInitialized() => Service.Changed += OnChanged;
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Service.Changed -= OnChanged;
+}

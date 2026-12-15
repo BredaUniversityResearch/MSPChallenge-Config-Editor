@@ -1,3 +1,6 @@
+@inject WorkspaceService Service
+@inject IJSRuntime Js
+@using System.Text.RegularExpressions
 <div class="row @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
     <span class="cap">@ViewTree.Caption(Row)</span>
     @if (OverrideCount > 0)
@@ -12,12 +15,41 @@
         <span class="val null">NULL</span>
         @if (Row.Inherited != null) { <span class="quiet">generic: @ViewTree.Summary(Row.Inherited)</span> }
     }
-    else
+    @if (Inline)
+    {
+        @if (_kind == Kind.Bool)
+        {
+            <input type="checkbox" class="inline-check" checked="@(Row.Value is JBool { Value: true })" @onchange="OnBool" />
+        }
+        else
+        {
+            <input class="inline-edit @(_bad ? "bad" : "")" value="@Initial" placeholder="@(Row.Origin == Origin.None ? "set a value" : "")"
+                   title="@(_bad ? "Not a valid number" : _error)" @onchange="OnText" />
+        }
+    }
+    else if (Row.Origin != Origin.None)
     {
         <span class="val @ValueClass">@Text</span>
-        @if (ShowLabels && Row.Origin == Origin.Overridden && Row.Inherited != null && !Row.SameAsInherited)
+    }
+    @if (Row.Origin == Origin.Overridden && ShowLabels && Row.Inherited != null && !Row.SameAsInherited)
+    {
+        <span class="quiet">generic: @ViewTree.Summary(Row.Inherited)</span>
+    }
+    @if (IsLeaf)
+    {
+        <button class="burger" title="Actions" @onclick="OpenMenu" @onclick:stopPropagation>&#8942;</button>
+        @if (_menu)
         {
-            <span class="quiet">generic: @ViewTree.Summary(Row.Inherited)</span>
+            <div class="menu-backdrop" @onclick="CloseMenu" @onclick:stopPropagation></div>
+            <div class="menu" style="@MenuStyle" @onclick:stopPropagation>
+                @if (Editable)
+                {
+                    @if (Row.Origin != Origin.Generic) { <button @onclick="ResetValue">Reset to generic</button> }
+                    <button @onclick="SetNone">Set NULL</button>
+                }
+                <button @onclick="CopyValue">Copy value</button>
+                @if (Editable && Service.Clipboard != null) { <button @onclick="PasteValue">Paste value</button> }
+            </div>
         }
     }
     @if (ViewTree.CanOpen(Row)) { <span class="arrow">›</span> }
@@ -34,6 +66,76 @@
     [Parameter] public EventCallback OnShowRegions { get; set; }
     private Task OnChipClick() => CanShowRegions ? OnShowRegions.InvokeAsync() : Task.CompletedTask;
     [Parameter] public EventCallback OnSelect { get; set; }
+    /// <summary>The "/" separated path of the row in the column view (null for rows that are never edited).</summary>
+    [Parameter] public string? Path { get; set; }
+
+    private enum Kind { String, Number, Bool }
+    private static readonly Regex NumberRx = new(@"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$", RegexOptions.Compiled);
+    private bool _menu, _bad;
+    private double _x, _y;
+    private string? _error;
+
+    private bool IsLeaf => Row.Children == null && Row.Value is not (JObject or JArray);
+    // an inline field for single values of a region that can be saved; other rows only show the value
+    private bool Editable => Path != null && IsLeaf && ShowLabels && Service.CanEdit && Service.Edit!.WhyNotEditable(Path) == null;
+    private bool Inline => Editable;
+    private JNode? Typed => Row.Value is null or JNull ? Row.Inherited : Row.Value;
+    private Kind CurrentKind => Typed switch { JBool => Kind.Bool, JNumber => Kind.Number, _ => Kind.String };
+    private Kind _kind => CurrentKind;
+    private string Initial => Row.Value switch { JString s => s.Value, JNumber n => n.Raw, JBool b => b.Value ? "true" : "false", _ => "" };
+    private string MenuStyle => FormattableString.Invariant($"left:{_x}px;top:min({_y}px,calc(100vh - 160px))");
+
+    private void OpenMenu(MouseEventArgs e) { _x = Math.Max(4, e.ClientX - 150); _y = e.ClientY + 6; _menu = true; }
+    private void CloseMenu() => _menu = false;
+
+    private void Run(Func<EditSession, EditResult> cmd)
+    {
+        _menu = false;
+        var r = Service.Apply(cmd);
+        _error = r.Ok ? null : r.Error;
+    }
+
+    private void OnText(ChangeEventArgs e)
+    {
+        var text = e.Value?.ToString() ?? string.Empty;
+        _bad = false;
+        if (Row.Origin == Origin.None && text == "") return; // nothing typed yet
+        if (_kind == Kind.Number)
+        {
+            if (!NumberRx.IsMatch(text.Trim())) { _bad = true; return; }
+            Run(s => s.Set(Path!, new JNumber(text.Trim())));
+        }
+        else Run(s => s.Set(Path!, new JString(text)));
+    }
+
+    private void OnBool(ChangeEventArgs e) => Run(s => s.Set(Path!, new JBool(e.Value is true)));
+    private void ResetValue() => Run(s => s.Reset(Path!));
+    private void SetNone() => Run(s => s.SetNone(Path!));
+
+    private async Task CopyValue()
+    {
+        _menu = false;
+        var text = Row.Origin == Origin.None ? "" : Initial.Length > 0 || Row.Value is JString ? Initial : Text;
+        Service.Clipboard = text;
+        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", text); }
+        catch (JSException) { } // the app's own clipboard still works
+    }
+
+    private void PasteValue()
+    {
+        var text = Service.Clipboard ?? "";
+        if (_kind == Kind.Bool)
+        {
+            if (text.Trim().ToLowerInvariant() is not ("true" or "false")) { _menu = false; _error = "The copied value is not true or false."; return; }
+            Run(s => s.Set(Path!, new JBool(text.Trim().ToLowerInvariant() == "true")));
+        }
+        else if (_kind == Kind.Number)
+        {
+            if (!NumberRx.IsMatch(text.Trim())) { _menu = false; _bad = true; return; }
+            Run(s => s.Set(Path!, new JNumber(text.Trim())));
+        }
+        else Run(s => s.Set(Path!, new JString(text)));
+    }
 
     private string Text => Row.Children != null && Row.Value == null ? Row.Children.Count + " entries" : ViewTree.Summary(Row.Value);
     private string Full => Row.Value is JString s ? s.Value : Text;
