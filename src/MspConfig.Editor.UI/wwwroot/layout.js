@@ -14,7 +14,7 @@ export function setDirty(flag) {
     if (flag) window.addEventListener('beforeunload', warn);
 }
 
-// Drag the left edge (.col-resize) of the last column to widen it; double-click resets. Works with mouse, pen and touch.
+// Drag an edge (.col-resize) of the last column to widen it: right edge to the right, left edge to the left; double-click resets. Works with mouse, pen and touch.
 export function watchResize(pane, dotnet, defaultWidth) {
     let start = null, last = 0;
     const down = e => {
@@ -22,12 +22,12 @@ export function watchResize(pane, dotnet, defaultWidth) {
         if (!h) return;
         e.preventDefault();
         const col = h.parentElement;
-        start = { x: e.clientX, w: col.getBoundingClientRect().width, id: e.pointerId, h };
+        start = { x: e.clientX, w: col.getBoundingClientRect().width, id: e.pointerId, h, dir: h.dataset.side === 'right' ? 1 : -1 };
         h.setPointerCapture(e.pointerId);
     };
     const move = e => {
         if (!start || e.pointerId !== start.id) return;
-        last = Math.round(start.w + (start.x - e.clientX));
+        last = Math.round(start.w + start.dir * (e.clientX - start.x));
         dotnet.invokeMethodAsync('SetLastWidth', last);
     };
     // remember the width after the drag (browser storage can be blocked: then it is just not kept)

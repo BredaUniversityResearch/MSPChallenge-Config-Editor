@@ -1,5 +1,9 @@
 <div class="col @(Folded ? "folded" : "") @(Folded && Pinned ? "open" : "")" style="@(Width > 0 ? "width:" + Width + "px" : null)">
-  @if (Resizable) { <div class="col-resize" title="Drag to widen this column (double-click to reset)"></div> }
+  @if (Resizable)
+  {
+      <div class="col-resize left" data-side="left" title="Drag left to widen this column (double-click to reset)"></div>
+      <div class="col-resize right" data-side="right" title="Drag right to widen this column (double-click to reset)"></div>
+  }
   @if (Folded)
   {
     <div class="col-strip" @onclick="OnTogglePin" title="@Column.Title (click to open)"><span>@Column.Title@(Column.Selected != null ? " › " + Column.Selected : "")</span></div>
