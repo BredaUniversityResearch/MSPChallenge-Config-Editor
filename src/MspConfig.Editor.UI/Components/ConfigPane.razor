@@ -72,7 +72,7 @@
                 var index = c;
                 var folds = _fold ? FoldCount(cols.Columns.Count) : 0;
                 <ColumnList Column="cols.Columns[index]" ShowLabels="cur.ShowLabels" GenericName="@cur.Chain.LastOrDefault()"
-                            HideGeneric="_hideGeneric" Folded="index < folds" Pinned="_pinned == index" OnTogglePin="() => TogglePin(index)" Overrides="cols.Overrides"
+                            HideGeneric="_hideGeneric" Folded="index < folds" Pinned="_pinned == index" Resizable="index == cols.Columns.Count - 1 && cur.ShowLabels" Width="index == cols.Columns.Count - 1 ? _lastWidth : 0" OnTogglePin="() => TogglePin(index)" Overrides="cols.Overrides"
                             OnSelect="row => Select(index, row)" OnShowRegions="row => ShowRegions(index, row)" OnOpenRegion="OpenRegion" />
             }
         </div>
@@ -97,16 +97,18 @@
     // must match .col / .col.folded in editor.css
     private const int ColWidth = 360, StripWidth = 40;
     private int _width;
+    private int _lastWidth = ColWidth; // width of the last column, set by dragging its left edge
     private ElementReference _pane;
     private string? _watchedId;
-    private IJSObjectReference? _module, _watch;
+    private IJSObjectReference? _module, _watch, _resize;
     private DotNetObjectReference<ConfigPane>? _self;
 
     /// <summary>How many of the first columns have to fold so that the rest fits; the last one never folds.</summary>
     private int FoldCount(int columns)
     {
-        if (_width <= 0 || columns * ColWidth <= _width) return 0;
-        var k = (int)Math.Ceiling((double)(columns * ColWidth - _width) / (ColWidth - StripWidth));
+        var total = (columns - 1) * ColWidth + _lastWidth;
+        if (_width <= 0 || total <= _width) return 0;
+        var k = (int)Math.Ceiling((double)(total - _width) / (ColWidth - StripWidth));
         return Math.Min(k, columns - 1);
     }
 
@@ -128,6 +130,17 @@
     private void TogglePin(int index) => _pinned = _pinned == index ? null : index;
 
     [JSInvokable]
+    public void SetLastWidth(int width)
+    {
+        // never narrower than a normal column, never wider than the pane minus one strip
+        var max = _width > 0 ? Math.Max(ColWidth, _width - StripWidth) : 2000;
+        width = Math.Clamp(width, ColWidth, max);
+        if (width == _lastWidth) return;
+        _lastWidth = width;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
     public void SetWidth(int width)
     {
         if (width == _width) return;
@@ -145,6 +158,8 @@
             if (_watch != null) { await _watch.InvokeVoidAsync("dispose"); await _watch.DisposeAsync(); }
             _self ??= DotNetObjectReference.Create(this);
             _watch = await _module.InvokeAsync<IJSObjectReference>("watchWidth", _pane, _self);
+            if (_resize != null) { await _resize.InvokeVoidAsync("dispose"); await _resize.DisposeAsync(); }
+            _resize = await _module.InvokeAsync<IJSObjectReference>("watchResize", _pane, _self, ColWidth);
             _watchedId = _pane.Id;
         }
         catch (JSException) { /* no folding without the script; columns just scroll */ }

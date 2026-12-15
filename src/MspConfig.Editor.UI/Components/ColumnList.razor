@@ -1,4 +1,5 @@
-<div class="col @(Folded ? "folded" : "") @(Folded && Pinned ? "open" : "")">
+<div class="col @(Folded ? "folded" : "") @(Folded && Pinned ? "open" : "")" style="@(Width > 0 ? "width:" + Width + "px" : null)">
+  @if (Resizable) { <div class="col-resize" title="Drag to widen this column (double-click to reset)"></div> }
   @if (Folded)
   {
     <div class="col-strip" @onclick="OnTogglePin" title="@Column.Title (click to open)"><span>@Column.Title@(Column.Selected != null ? " › " + Column.Selected : "")</span></div>
@@ -68,6 +69,9 @@
     /// <summary>Folded columns show as a narrow strip; hovering or clicking it opens the column over the next ones.</summary>
     [Parameter] public bool Folded { get; set; }
     [Parameter] public bool Pinned { get; set; }
+    /// <summary>The last column can be widened by dragging its left edge; Width is its chosen width in px (0 = default).</summary>
+    [Parameter] public bool Resizable { get; set; }
+    [Parameter] public int Width { get; set; }
     [Parameter] public EventCallback OnTogglePin { get; set; }
     [Parameter] public string? GenericName { get; set; }
     [Parameter] public OverrideIndex? Overrides { get; set; }

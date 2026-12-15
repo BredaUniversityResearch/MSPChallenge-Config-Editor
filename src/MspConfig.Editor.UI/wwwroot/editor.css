@@ -115,3 +115,5 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .menu button { text-align: left; border: 0; background: none; font: inherit; font-size: 13px; padding: 8px 12px; cursor: pointer; }
 .menu button:hover { background: #eef1f5; }
 @media (hover: none) { .burger { visibility: visible; } }
+.col-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 30; touch-action: none; }
+.col-resize:hover, .col-resize:active { background: rgba(26, 79, 160, .25); }
