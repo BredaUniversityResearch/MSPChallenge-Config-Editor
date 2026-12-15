@@ -1,0 +1,166 @@
+using MspConfig.Core.Documents;
+using MspConfig.Core.Json;
+using MspConfig.Core.Merge;
+
+namespace MspConfig.Core.Editing;
+
+public sealed record EditResult(bool Ok, string? Error = null)
+{
+    public static readonly EditResult Done = new(true);
+    public static EditResult Fail(string why) => new(false, why);
+}
+
+/// <summary>
+/// The editing state of one open region (design 7): commands on the region document with undo/redo, and the
+/// re-merged, labelled view after each of them. Edits go to the region document only; the pool is read only.
+/// </summary>
+public sealed class EditSession
+{
+    private readonly List<EditCommand> _stack = new();
+    private int _pos, _savedPos;
+    private readonly JObject _original;
+
+    private EditSession(OpenedConfig opened)
+    {
+        Opened = opened;
+        _original = (JObject)opened.Document.DeepClone();
+    }
+
+    /// <summary>Starts a session for a region whose parent chain resolved; null otherwise.</summary>
+    public static EditSession? Open(OpenedConfig opened) =>
+        opened is { Kind: ConfigKind.Region, Pool: not null, ShowLabels: true } ? new EditSession(opened) : null;
+
+    public OpenedConfig Opened { get; private set; }
+    public FileEntry Entry => Opened.Entry;
+    public JObject Document => Opened.Document;
+    public JObject Pool => Opened.Pool!;
+    public bool Dirty => _pos != _savedPos;
+    public bool CanUndo => _pos > 0;
+    public bool CanRedo => _pos < _stack.Count;
+    public string? UndoLabel => CanUndo ? _stack[_pos - 1].Label : null;
+    public string? RedoLabel => CanRedo ? _stack[_pos].Label : null;
+
+    /// <summary>Paths of the document that differ from what was opened (metadata excluded), for the changes list.</summary>
+    public IReadOnlyList<string> ChangedPaths()
+    {
+        var list = new List<string>();
+        Diff(_original, Document, "", list);
+        return list;
+    }
+
+    private static void Diff(JNode? a, JNode? b, string path, List<string> into)
+    {
+        if (a is JObject x && b is JObject y)
+        {
+            foreach (var k in x.Keys.Concat(y.Keys).Distinct())
+            {
+                if (path == "" && k == "metadata") continue;
+                Diff(x.Get(k), y.Get(k), path == "" ? k : path + "/" + k, into);
+            }
+        }
+        else if (a is JArray p && b is JArray q && p.Count == q.Count)
+        {
+            for (var i = 0; i < p.Count; i++) Diff(p.Items[i], q.Items[i], path + "/" + i, into);
+        }
+        else if (!JEquality.Same(a, b)) into.Add(path);
+    }
+
+    // ---- what can be edited -------------------------------------------------------------------------------
+
+    /// <summary>Finds the node of a view path: through the labelled tree, and one level at a time into plain values.</summary>
+    public ViewNode? Find(string viewPath)
+    {
+        var node = Opened.View;
+        foreach (var step in Steps(viewPath))
+        {
+            node = node == null ? null : ViewTree.Rows(node).FirstOrDefault(c => c.Key == step);
+            if (node == null) return null;
+        }
+        return node;
+    }
+
+    private static string[] Steps(string path) => path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Why a view path cannot be edited yet (null when it can): single values only, not in lists or metadata.</summary>
+    public string? WhyNotEditable(string viewPath)
+    {
+        var steps = Steps(viewPath);
+        if (steps.Length == 0 || steps[0] == "metadata") return "The metadata is not edited here.";
+        for (var i = 0; i < steps.Length; i++)
+        {
+            var isLayerIndex = i == 2 && steps[0] == "datamodel" && steps[1] == "meta";
+            if (!isLayerIndex && int.TryParse(steps[i], out _)) return "Values inside lists are edited as a list.";
+            if (steps[i] == "layer_info_properties") return "Layer info properties are edited as a list.";
+        }
+        var node = Find(viewPath);
+        if (node == null) return "There is no such value.";
+        if (node.Children != null || node.Value is JObject or JArray) return "Only single values can be edited.";
+        return null;
+    }
+
+    // ---- commands -----------------------------------------------------------------------------------------
+
+    /// <summary>Sets a value. Typing the inherited value removes the override instead (R-EDIT-3).</summary>
+    public EditResult Set(string viewPath, JNode value, string? label = null)
+    {
+        if (WhyNotEditable(viewPath) is { } why) return EditResult.Fail(why);
+        var steps = Steps(viewPath);
+        var node = Find(viewPath)!;
+        // what the generic has here: the labelled value, or the value itself when it is not overridden
+        var inherited = node.Inherited ?? (node.Origin == Origin.Generic ? node.Value : null);
+        if (inherited != null && JEquality.Same(inherited, value) && !IsAlwaysRegion(steps)) return Reset(viewPath);
+        if (JEquality.Same(node.Value, value) && node.Origin != Origin.Generic && node.Origin != Origin.None) return EditResult.Done;
+        return Run(new CommandBuilder(Document, Pool).Put(steps, value, label ?? "Set " + viewPath, viewPath));
+    }
+
+    public EditResult SetNone(string viewPath) => Set(viewPath, JNull.Create(), "Set " + viewPath + " to NULL");
+
+    /// <summary>Removes the region's own value so that the inherited one shows again.</summary>
+    public EditResult Reset(string viewPath)
+    {
+        if (WhyNotEditable(viewPath) is { } why) return EditResult.Fail(why);
+        var steps = Steps(viewPath);
+        if (KeyOp.Navigate(Document, steps) == null) return EditResult.Done; // nothing of its own
+        return Run(new CommandBuilder(Document, Pool).Remove(steps, "Reset " + viewPath, viewPath));
+    }
+
+    public static bool IsAlwaysRegion(string[] steps) =>
+        steps.Length == 4 && steps[0] == "datamodel" && steps[1] == "meta" && ProvenanceBuilder.AlwaysRegionLayerKeys.Contains(steps[3]);
+
+    private EditResult Run(EditCommand? cmd)
+    {
+        if (cmd == null) return EditResult.Fail("The value cannot be written here.");
+        Push(cmd);
+        return EditResult.Done;
+    }
+
+    internal void Push(EditCommand cmd)
+    {
+        if (_pos < _stack.Count) _stack.RemoveRange(_pos, _stack.Count - _pos);
+        if (_savedPos > _pos) _savedPos = -1; // the saved state can no longer be reached by undo/redo
+        _stack.Add(cmd);
+        _pos++;
+        Remerge();
+    }
+
+    public bool Undo()
+    {
+        if (!CanUndo) return false;
+        var cmd = _stack[--_pos];
+        for (var i = cmd.Ops.Count - 1; i >= 0; i--) cmd.Ops[i].Undo(Document);
+        Remerge();
+        return true;
+    }
+
+    public bool Redo()
+    {
+        if (!CanRedo) return false;
+        foreach (var op in _stack[_pos++].Ops) op.Apply(Document);
+        Remerge();
+        return true;
+    }
+
+    internal void MarkSaved() => _savedPos = _pos;
+
+    private void Remerge() => Opened = ConfigOpener.Rebuild(Entry, Document, Pool, Opened.Chain);
+}

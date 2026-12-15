@@ -29,7 +29,7 @@ public sealed class ViewNode
 /// </summary>
 public static class ProvenanceBuilder
 {
-    private static readonly string[] AlwaysRegionLayerKeys =
+    public static readonly string[] AlwaysRegionLayerKeys =
         { "layer_name", "layer_download_from_geoserver", "layer_raster_minimum_value_cutoff", "layer_property_as_type" };
 
     public static ViewNode Build(JObject pool, JObject region, JObject merged)

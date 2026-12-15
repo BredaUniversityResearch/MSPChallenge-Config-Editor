@@ -25,6 +25,8 @@ public sealed class OpenedConfig
     /// <summary>File names of the generics, root first.</summary>
     public IReadOnlyList<string> Chain { get; init; } = Array.Empty<string>();
     public bool ConvertedFromLegacy { get; init; }
+    /// <summary>The merge of the parent chain (regions only); what the editor compares edits against.</summary>
+    public JObject? Pool { get; init; }
     public List<Issue> Issues { get; } = new();
 
     public int Count(IssueSeverity s) => Issues.Count(i => i.Severity == s);
@@ -62,11 +64,23 @@ public static class ConfigOpener
                 break;
         }
 
+        return Complete(result, entry, doc, issues);
+    }
+
+    private static OpenedConfig Complete(OpenedConfig result, FileEntry entry, JObject doc, List<Issue> issues)
+    {
         if (entry.Kind is ConfigKind.Region or ConfigKind.Generic && ConfigSet.HasScribanKey(doc))
             issues.Add(new Issue(IssueSeverity.Error, "scriban_in_split", "", "A //scriban_ field in a region or generic config would reach the server through the split."));
         result.Issues.AddRange(issues);
         if (result.View != null) ViewIssues(result.View, "", result.Issues);
         return result;
+    }
+
+    /// <summary>Merges and labels a region document again after an edit (same result as opening it).</summary>
+    public static OpenedConfig Rebuild(FileEntry entry, JObject doc, JObject pool, IReadOnlyList<string> chain)
+    {
+        var issues = new List<Issue>();
+        return Complete(BuildRegion(entry, doc, pool, chain, issues), entry, doc, issues);
     }
 
     private static OpenedConfig OpenRegion(FileEntry entry, JObject doc, IParentSource source, List<Issue> issues)
@@ -78,15 +92,6 @@ public static class ConfigOpener
             issues.Add(new Issue(IssueSeverity.Error, "parent_" + e.Code.ToString().ToLowerInvariant(), ParentPath(e), e.Message));
             return Plain(entry, doc, converted: false, kind: ConfigKind.Region);
         }
-        var warnings = new List<string>();
-        JObject merged;
-        try { merged = RegionMerger.Merge(pool, doc, warnings); }
-        catch (MergeException e)
-        {
-            issues.Add(new Issue(IssueSeverity.Error, "merge", "", e.Message));
-            return Plain(entry, doc, converted: false, kind: ConfigKind.Region);
-        }
-        foreach (var w in warnings) issues.Add(new Issue(IssueSeverity.Warning, "unresolved_reference", "", w));
         var chain = new List<string>();
         var name = ParentChain.ParentOf(doc);
         for (var i = 0; name != null && i < ParentChain.MaxDepth; i++)
@@ -95,15 +100,30 @@ public static class ConfigOpener
             var p = source.PathsOf(name);
             name = p.Count == 1 ? ParentChain.ParentOf(source.Load(p[0])) : null;
         }
+        return BuildRegion(entry, doc, pool, chain, issues);
+    }
+
+    private static OpenedConfig BuildRegion(FileEntry entry, JObject doc, JObject pool, IReadOnlyList<string> chain, List<Issue> issues)
+    {
+        var warnings = new List<string>();
+        JObject merged;
+        try { merged = RegionMerger.Merge(pool, doc, warnings); }
+        catch (MergeException e)
+        {
+            issues.Add(new Issue(IssueSeverity.Error, "merge", "", e.Message));
+            return Plain(entry, doc, converted: false, kind: ConfigKind.Region, pool: pool);
+        }
+        foreach (var w in warnings) issues.Add(new Issue(IssueSeverity.Warning, "unresolved_reference", "", w));
         return new OpenedConfig
         {
-            Entry = entry, Kind = ConfigKind.Region, Document = doc, Final = merged,
+            Entry = entry, Kind = ConfigKind.Region, Document = doc, Final = merged, Pool = pool,
             View = ProvenanceBuilder.Build(pool, doc, merged), ShowLabels = true, Chain = chain,
         };
     }
 
-    private static OpenedConfig Plain(FileEntry entry, JObject doc, bool converted, ConfigKind? kind = null) => new()
+    private static OpenedConfig Plain(FileEntry entry, JObject doc, bool converted, ConfigKind? kind = null, JObject? pool = null) => new()
     {
+        Pool = pool,
         Entry = entry, Kind = kind ?? entry.Kind, Document = doc, Final = doc, View = ViewTree.Root(doc), ShowLabels = false,
         ConvertedFromLegacy = converted,
     };

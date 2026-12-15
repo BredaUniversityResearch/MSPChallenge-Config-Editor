@@ -19,8 +19,8 @@ public sealed class FileEntry
     public string Path { get; }
     /// <summary>File name without the .json extension; what metadata.parent refers to.</summary>
     public string Name { get; }
-    public long Size { get; }
-    public long LastModified { get; }
+    public long Size { get; internal set; }
+    public long LastModified { get; internal set; }
 
     public ClassifyStatus Status { get; internal set; } = ClassifyStatus.Pending;
     public ConfigKind Kind { get; internal set; } = ConfigKind.Other;
@@ -30,7 +30,6 @@ public sealed class FileEntry
     public string? Parent { get; internal set; }
     /// <summary>Any "//scriban_" key found while parsing.</summary>
     public bool HasScribanFields { get; internal set; }
-    /// <summary>A file "name.json.scriban" lies next to it.</summary>
     /// <summary>Template config: Has Scriban fields. Never a parent or a region.</summary>
     public bool IsTemplate => HasScribanFields;
 
