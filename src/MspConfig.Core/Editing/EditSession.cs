@@ -14,7 +14,7 @@ public sealed record EditResult(bool Ok, string? Error = null)
 /// The editing state of one open region (design 7): commands on the region document with undo/redo, and the
 /// re-merged, labelled view after each of them. Edits go to the region document only; the pool is read only.
 /// </summary>
-public sealed class EditSession
+public sealed partial class EditSession
 {
     private readonly List<EditCommand> _stack = new();
     private int _pos, _savedPos;
@@ -81,20 +81,23 @@ public sealed class EditSession
 
     private static string[] Steps(string path) => path.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-    /// <summary>Why a view path cannot be edited yet (null when it can): single values only, not in lists or metadata.</summary>
+    /// <summary>Why a view path cannot be edited (null when it can): single values, also inside lists, not in metadata.</summary>
     public string? WhyNotEditable(string viewPath)
     {
         var steps = Steps(viewPath);
         if (steps.Length == 0 || steps[0] == "metadata") return "The metadata is not edited here.";
-        for (var i = 0; i < steps.Length; i++)
-        {
-            var isLayerIndex = i == 2 && steps[0] == "datamodel" && steps[1] == "meta";
-            if (!isLayerIndex && int.TryParse(steps[i], out _)) return "Values inside lists are edited as a list.";
-            if (steps[i] == "layer_info_properties") return "Layer info properties are edited as a list.";
-        }
+        var kind = Classify(steps, out var why);
+        if (why != null) return why;
+        if (kind == EditKind.Plain)
+            for (var i = 0; i < steps.Length; i++)
+            {
+                var isLayerIndex = i == 2 && steps[0] == "datamodel" && steps[1] == "meta";
+                if (!isLayerIndex && int.TryParse(steps[i], out _)) return "This list cannot be edited here yet.";
+            }
         var node = Find(viewPath);
         if (node == null) return "There is no such value.";
         if (node.Children != null || node.Value is JObject or JArray) return "Only single values can be edited.";
+        if (kind == EditKind.Info && steps.Length != 6) return "Only the fields of a layer info property can be edited.";
         return null;
     }
 
@@ -105,6 +108,9 @@ public sealed class EditSession
     {
         if (WhyNotEditable(viewPath) is { } why) return EditResult.Fail(why);
         var steps = Steps(viewPath);
+        var kind = Classify(steps, out _);
+        if (kind == EditKind.Info) return InfoSet(steps, value);
+        if (kind == EditKind.List) return ListSetValue(steps, value);
         var node = Find(viewPath)!;
         // what the generic has here: the labelled value, or the value itself when it is not overridden
         var inherited = node.Inherited ?? (node.Origin == Origin.Generic ? node.Value : null);
@@ -120,6 +126,9 @@ public sealed class EditSession
     {
         if (WhyNotEditable(viewPath) is { } why) return EditResult.Fail(why);
         var steps = Steps(viewPath);
+        var kind = Classify(steps, out _);
+        if (kind == EditKind.Info) return InfoSet(steps, null);
+        if (kind == EditKind.List) return ResetList(viewPath);
         if (KeyOp.Navigate(Document, steps) == null) return EditResult.Done; // nothing of its own
         return Run(new CommandBuilder(Document, Pool).Remove(steps, "Reset " + viewPath, viewPath));
     }

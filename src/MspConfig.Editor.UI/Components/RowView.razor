@@ -51,20 +51,47 @@
     {
         <span class="quiet">generic: @ViewTree.Summary(Row.Inherited)</span>
     }
-    @if (IsLeaf)
+    @if (IsLeaf || _la != null)
     {
         <button class="burger" title="Actions" @onclick="OpenMenu" @onclick:stopPropagation>&#8942;</button>
         @if (_menu)
         {
             <div class="menu-backdrop" @onclick="CloseMenu" @onclick:stopPropagation></div>
             <div class="menu" style="@MenuStyle" @onclick:stopPropagation>
+                @if (_la is { IsList: true })
+                {
+                    <button @onclick="AddItem">Add item</button>
+                    @if (_la.CanReset) { <button @onclick="ResetValue">Reset list to generic</button> }
+                }
+                @if (_la is { IsItem: true })
+                {
+                    <button @onclick="DuplicateItem">Duplicate item</button>
+                    <button disabled="@(_la.Index == 0)" @onclick="() => MoveItem(-1)">Move up</button>
+                    <button disabled="@(_la.Index >= _la.Count - 1)" @onclick="() => MoveItem(1)">Move down</button>
+                    <button @onclick="RemoveItem">Remove item</button>
+                }
+                @if (_la is { IsInfoList: true })
+                {
+                    @if (!_adding) { <button @onclick="() => _adding = true">Add property…</button> }
+                    else
+                    {
+                        <div class="menu-add">
+                            <input placeholder="property name" @bind="_newName" @bind:event="oninput" @onkeydown="OnAddKey" />
+                            <button @onclick="AddProperty">Add</button>
+                        </div>
+                    }
+                }
+                @if (_la is { IsInfoItem: true, CanRemoveInfo: true }) { <button @onclick="RemoveProperty">Remove property</button> }
                 @if (Editable)
                 {
-                    @if (Row.Origin != Origin.Generic) { <button @onclick="ResetValue">Reset to generic</button> }
-                    <button @onclick="SetNone">Set NULL</button>
+                    @if (Row.Origin != Origin.Generic) { <button @onclick="ResetValue">@(_inList ? "Reset list to generic" : "Reset to generic")</button> }
+                    @if (!_inList) { <button @onclick="SetNone">Set NULL</button> }
                 }
-                <button @onclick="CopyValue">Copy value</button>
-                @if (Editable && Service.Clipboard != null) { <button @onclick="PasteValue">Paste value</button> }
+                @if (IsLeaf)
+                {
+                    <button @onclick="CopyValue">Copy value</button>
+                    @if (Editable && Service.Clipboard != null) { <button @onclick="PasteValue">Paste value</button> }
+                }
             </div>
         }
     }
@@ -87,6 +114,10 @@
 
     private enum Kind { String, Number, Bool }
     private static readonly Regex NumberRx = new(@"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$", RegexOptions.Compiled);
+    private ListActions? _la;
+    private bool _inList, _adding;
+    private string _newName = "";
+    private string ParentPath => Path![..Path!.LastIndexOf('/')];
     private enum Ctl { Text, Bool, Select, Flag, Color }
     private static readonly Regex HexRx = new("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", RegexOptions.Compiled);
     private FieldInfo? _field;
@@ -95,7 +126,28 @@
     private double _x, _y;
     private string? _error;
 
-    protected override void OnParametersSet() => _field = Path != null ? Schema.Lookup(Path) : null;
+    protected override void OnParametersSet()
+    {
+        _field = Path != null ? Schema.Lookup(Path) : null;
+        var edit = Path != null && ShowLabels && Service.CanEdit ? Service.Edit : null;
+        _la = edit?.ListActionsFor(Path!);
+        _inList = edit?.IsInList(Path!) == true;
+    }
+
+    private void AddItem() => Run(s => s.ListAdd(Path!));
+    private void DuplicateItem() => Run(s => s.ListDuplicate(ParentPath, _la!.Index));
+    private void RemoveItem() => Run(s => s.ListRemove(ParentPath, _la!.Index));
+    private void MoveItem(int delta) => Run(s => s.ListMove(ParentPath, _la!.Index, delta));
+    private void RemoveProperty() => Run(s => s.InfoRemove(Path!));
+    private void OnAddKey(KeyboardEventArgs e) { if (e.Key == "Enter") AddProperty(); }
+
+    private void AddProperty()
+    {
+        var name = _newName;
+        _adding = false;
+        _newName = "";
+        Run(s => s.InfoAdd(Path![..Path!.LastIndexOf('/')], name));
+    }
 
     // what the schema knows about the field picks the control; without it the value's own type does
     private Ctl Control =>
@@ -127,7 +179,7 @@
     private string MenuStyle => FormattableString.Invariant($"left:{_x}px;top:min({_y}px,calc(100vh - 160px))");
 
     private void OpenMenu(MouseEventArgs e) { _x = Math.Max(4, e.ClientX - 150); _y = e.ClientY + 6; _menu = true; }
-    private void CloseMenu() => _menu = false;
+    private void CloseMenu() { _menu = false; _adding = false; }
 
     private void Run(Func<EditSession, EditResult> cmd)
     {

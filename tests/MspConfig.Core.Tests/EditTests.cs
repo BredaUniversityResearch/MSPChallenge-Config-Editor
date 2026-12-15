@@ -70,7 +70,7 @@ public class EditTests
 
     [Theory]
     [InlineData("metadata/region")]
-    [InlineData("datamodel/meta/0/layer_info_properties/0/x")]
+    [InlineData("datamodel/meta/0/layer_info_properties/0")]
     [InlineData("datamodel/meta/0")]
     [InlineData("datamodel/restrictions")]
     [InlineData("datamodel/nothing/here")]

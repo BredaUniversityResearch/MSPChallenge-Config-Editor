@@ -118,3 +118,4 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .col.last { flex: 1 0 360px; width: auto; min-width: 360px; }
 .inline-color { width: 28px; height: 18px; padding: 0; border: 1px solid #c3cad4; border-radius: 3px; background: none; cursor: pointer; flex: none; }
 .schema-info { font-size: 11px; text-align: center; }
+.menu-add { display: flex; gap: 4px; padding: 6px; } .menu-add input { width: 120px; font: inherit; font-size: 12px; } .menu button:disabled { opacity: .4; cursor: default; }

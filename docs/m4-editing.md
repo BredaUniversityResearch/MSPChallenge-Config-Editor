@@ -35,3 +35,17 @@ Not yet: lists, info properties, editing a generic (impact check), templates and
 - The `⋮` button on a value row (hover, selected row, always on touch screens) opens a menu. Region rows: Reset to generic (not for
   values that come from the generic), Set NULL, Copy value, Paste value (after a copy). Generic rows: Copy value.
 - The footer only shows the path of the selected row.
+
+## M4c-1: lists and layer info properties
+
+- **Lists** (in a region): a list is replaced as a whole by the region (rule 2), so the first change inside one copies the generic's
+  list into the region (copy on write) and the change is made in that copy. The outermost list on the path is the unit; the
+  `dependencies` set is one unit. Values inside a list are edited inline like any other value; the `⋮` menu of a list has
+  *Add item* (copies the last item; plain values start empty) and *Reset list to generic*; an item has *Duplicate*, *Move up/down*,
+  *Remove*. When the list ends up equal to the generic's it is removed from the region again (R-EDIT-3). Each change is one undo step.
+- **Layer info properties** are merged by `property_name`: setting a field writes only that field to the region's item (created when
+  needed); typing the generic's value, or *Reset*, removes the field again and an item that only names a generic property is dropped.
+  *Add property…* (on the list) adds a region-only property as a copy of the layer's last one; *Remove property* works for those only.
+- **Not editable yet:** `restrictions`, and the layer-reference lists of the SEL settings (`shipping_lane_layers`, `port_layers`,
+  `restriction_layer_exceptions`, `heatmap_settings`, `risk_heatmap_settings`): the merge rewrites their layer names, so
+  editing them needs the name mapping. The layers list itself (add, remove, move a layer) is M5.
