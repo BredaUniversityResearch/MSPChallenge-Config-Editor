@@ -120,6 +120,28 @@ public sealed class OverrideIndex
         }
     }
 
+    private static string GenericsStamp(ConfigSet set) =>
+        string.Join(";", set.Entries.Where(e => e.Kind == ConfigKind.Generic).OrderBy(e => e.Path, StringComparer.Ordinal).Select(Stamp));
+
+    /// <summary>True when nothing changed since this index was built (same generics, same regions, same file stamps): no rebuild needed.</summary>
+    public bool IsCurrent(ConfigSet set, FileEntry generic) => WhyStale(set, generic) == null;
+
+    /// <summary>Why this index no longer matches the folder (null when it does); shown while the regions are read again.</summary>
+    public string? WhyStale(ConfigSet set, FileEntry generic)
+    {
+        var pending = set.Entries.Count(e => e.Status == ClassifyStatus.Pending);
+        if (pending > 0) return $"{pending} files not classified yet";
+        var now = GenericsStamp(set);
+        if (_genericsStamp != now) return "a generic changed: " + FirstDiff(_genericsStamp.Split(';'), now.Split(';'));
+        var regions = set.UsedBy(generic.Name).Where(e => e.Kind == ConfigKind.Region).ToList();
+        if (regions.Count != _parts.Count) return $"{regions.Count} regions now, {_parts.Count} before";
+        foreach (var r in regions)
+            if (!_parts.TryGetValue(r.Path, out var p) || p.Stamp != Stamp(r)) return "changed: " + r.Path + " (" + p?.Stamp + " -> " + Stamp(r) + ")";
+        return null;
+    }
+
+    private static string FirstDiff(string[] a, string[] b) => b.FirstOrDefault(x => !a.Contains(x)) ?? "removed file";
+
     /// <summary>
     /// Builds the index. With the index of an earlier build of the same generic as <paramref name="previous"/>, only
     /// the regions whose file changed since are read again; when any generic changed, everything is.
@@ -131,7 +153,7 @@ public sealed class OverrideIndex
         var regions = set.UsedBy(generic.Name).Where(e => e.Kind == ConfigKind.Region).ToList();
         var gmeta = genericDoc.GetObject("datamodel")?.GetArray("meta")?.Items.OfType<JObject>().ToList() ?? new();
         index._gmeta = gmeta;
-        index._genericsStamp = string.Join(";", set.Entries.Where(e => e.Kind == ConfigKind.Generic).OrderBy(e => e.Path, StringComparer.Ordinal).Select(Stamp));
+        index._genericsStamp = GenericsStamp(set);
         var reuse = previous != null && previous._genericsStamp == index._genericsStamp;
         var byName = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < gmeta.Count; i++)

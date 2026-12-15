@@ -191,6 +191,7 @@ public class OverrideIndexTests
         var g = set.Find("gen.json")!;
         var first = await OverrideIndex.BuildAsync(set, g, P(Generic));
         Assert.Equal(3, first.RegionsRebuilt);
+        Assert.True(first.IsCurrent(set, g));
 
         var same = await OverrideIndex.BuildAsync(set, g, P(Generic), previous: first);
         Assert.Equal(0, same.RegionsRebuilt);
@@ -203,6 +204,8 @@ public class OverrideIndexTests
         g = set.Find("gen.json")!;
         var one = await OverrideIndex.BuildAsync(set, g, P(Generic), previous: same);
         Assert.Equal(1, one.RegionsRebuilt);
+        Assert.False(same.IsCurrent(set, g));
+        Assert.True(one.IsCurrent(set, g));
         Assert.Equal(first.At("datamodel/meta/0/layer_short").Count, one.At("datamodel/meta/0/layer_short").Count);
 
         store.Add("gen.json", Generic + " ");

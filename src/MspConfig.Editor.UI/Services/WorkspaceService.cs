@@ -14,6 +14,8 @@ public sealed class Workspace(IConfigStore store, string label)
     public string Label { get; } = label;
     /// <summary>The override index per generic file path; later builds only read the regions that changed.</summary>
     public Dictionary<string, OverrideIndex> OverrideCache { get; } = new(StringComparer.Ordinal);
+    /// <summary>Checks that are still running, per generic file path.</summary>
+    public Dictionary<string, Task<OverrideIndex>> OverrideBuilds { get; } = new(StringComparer.Ordinal);
     public TreeNode? Tree { get; internal set; }
     public bool Scanning { get; internal set; } = true;
     public int Done { get; internal set; }
@@ -147,6 +149,13 @@ public sealed class WorkspaceService
         if (_pendingPath != null) { Columns.OpenPath(_pendingPath); _pendingPath = null; }
         Opening = false;
         OverridesStatus = null;
+        // nothing changed since the last check of this generic: use it at once
+        if (opened.Entry.Kind == ConfigKind.Generic && w.OverrideCache.TryGetValue(opened.Entry.Path, out var hit) && hit.IsCurrent(w.Set, opened.Entry))
+        {
+            Columns.SetOverrides(hit);
+            Changed?.Invoke();
+            return;
+        }
         Changed?.Invoke();
         if (opened.Entry.Kind == ConfigKind.Generic && !opened.Entry.IsTemplate) await BuildOverridesAsync(w, opened, version);
     }
@@ -183,6 +192,25 @@ public sealed class WorkspaceService
         Rebind();
     }
 
+    private async Task<OverrideIndex> RunOverrideBuildAsync(Workspace w, OpenedConfig opened)
+    {
+        var path = opened.Entry.Path;
+        try
+        {
+            w.OverrideCache.TryGetValue(path, out var cached);
+            var why = cached == null ? "no earlier check" : cached.WhyStale(w.Set, opened.Entry);
+            var index = await OverrideIndex.BuildAsync(w.Set, opened.Entry, opened.Document, (done, total) =>
+            {
+                if (SelectedFile?.Path != path) return; // progress is only shown while this generic is open
+                OverridesStatus = total == 0 ? null : $"Checking regions for overrides {done}/{total} ({why})";
+                Changed?.Invoke();
+            }, default, cached);
+            w.OverrideCache[path] = index; // kept even if the user moved on meanwhile
+            return index;
+        }
+        finally { w.OverrideBuilds.Remove(path); }
+    }
+
     private async Task BuildOverridesAsync(Workspace w, OpenedConfig opened, int version)
     {
         try
@@ -195,14 +223,12 @@ public sealed class WorkspaceService
                 await Task.Delay(300);
                 if (version != _openVersion) return;
             }
-            w.OverrideCache.TryGetValue(opened.Entry.Path, out var cached);
-            var index = await OverrideIndex.BuildAsync(w.Set, opened.Entry, opened.Document, (done, total) =>
-            {
-                if (version != _openVersion) return;
-                OverridesStatus = total == 0 ? null : $"Checking regions for overrides {done}/{total}";
-                Changed?.Invoke();
-            }, default, cached);
-            w.OverrideCache[opened.Entry.Path] = index; // a finished build is worth keeping even if the user moved on
+            var path = opened.Entry.Path;
+            // coming back while the first check still runs joins it instead of starting a second one
+            if (!w.OverrideBuilds.TryGetValue(path, out var task))
+                w.OverrideBuilds[path] = task = RunOverrideBuildAsync(w, opened);
+            if (task.IsCompleted) w.OverrideBuilds.Remove(path); // finished synchronously (no regions)
+            var index = await task;
             if (version != _openVersion) return;
             Columns?.SetOverrides(index);
         }
