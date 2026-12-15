@@ -127,3 +127,6 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .row-confirm { position: relative; z-index: 95; display: flex; gap: 6px; padding: 4px 8px; background: #fff8e0; border-bottom: 1px solid #e6d9a8; }
 
 .chip.c-incorrect { background: #fde8e8; color: #9b1c1c; border-color: #f5b5b5; }
+
+/* a folded column is hidden, but a burger that sets visibility itself would still show (a selected row) */
+.col.folded:not(.open):not(:hover) .burger { visibility: hidden; }
