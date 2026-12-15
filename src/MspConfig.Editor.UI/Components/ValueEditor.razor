@@ -18,12 +18,12 @@
         {
             @if (_kind == Kind.Bool)
             {
-                <label><input type="checkbox" checked="@_bool" @onchange="e => _bool = (bool)e.Value!" /> @(_bool ? "true" : "false")</label>
+                <label><input type="checkbox" checked="@_bool" @onchange="OnBool" /> @(_bool ? "true" : "false")</label>
             }
             else
             {
                 <input class="ve-input @(_invalid ? "bad" : "")" value="@_text" inputmode="@(_kind == Kind.Number ? "decimal" : "text")"
-                       @oninput="e => { _text = e.Value?.ToString() ?? ""; _invalid = _kind == Kind.Number && !NumberRx.IsMatch(_text.Trim()); }"
+                       @oninput="OnInput"
                        @onkeydown="OnKey" />
             }
             <button class="btn" disabled="@_invalid" @onclick="ApplyAsync">Apply</button>
@@ -69,6 +69,14 @@
     }
 
     private static string Text(JNode? n) => n switch { JString s => s.Value, JNumber x => x.Raw, JBool b => b.Value ? "true" : "false", _ => "" };
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? string.Empty;
+        _invalid = _kind == Kind.Number && !NumberRx.IsMatch(_text.Trim());
+    }
+
+    private void OnBool(ChangeEventArgs e) => _bool = e.Value is true;
 
     private void OnKey(KeyboardEventArgs e) { if (e.Key == "Enter" && !_invalid) _ = ApplyAsync(); }
 
