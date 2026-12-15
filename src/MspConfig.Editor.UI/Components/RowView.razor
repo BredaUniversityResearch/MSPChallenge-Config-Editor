@@ -85,7 +85,7 @@
                 @if (_la is { IsInfoItem: true, CanRemoveInfo: true }) { <button @onclick="RemoveProperty">Remove property</button> }
                 @if (Editable)
                 {
-                    @if (Row.Origin != Origin.Generic) { <button @onclick="ResetValue">@(_inList ? "Reset list to generic" : "Reset to generic")</button> }
+                    @if (Row.Origin != Origin.Generic && !Service.Edit!.IsGeneric) { <button @onclick="ResetValue">@(_inList ? "Reset list to generic" : "Reset to generic")</button> }
                     @if (!_inList) { <button @onclick="SetNone">Set NULL</button> }
                 }
                 @if (IsLeaf)
@@ -130,7 +130,7 @@
     protected override void OnParametersSet()
     {
         _field = Path != null ? Schema.Lookup(Path) : null;
-        var edit = Path != null && ShowLabels && Service.CanEdit ? Service.Edit : null;
+        var edit = Path != null && Service.CanEdit ? Service.Edit : null;
         _la = edit?.ListActionsFor(Path!);
         _inList = edit?.IsInList(Path!) == true;
     }
@@ -170,8 +170,8 @@
     private string ColorHex => HexRx.IsMatch(Initial) ? Initial[..7].ToLowerInvariant() : "#000000";
 
     private bool IsLeaf => Row.Children == null && Row.Value is not (JObject or JArray);
-    // an inline field for single values of a region that can be saved; other rows only show the value
-    private bool Editable => Path != null && IsLeaf && ShowLabels && Service.CanEdit && Service.Edit!.WhyNotEditable(Path) == null;
+    // an inline field for single values of a region or generic that can be saved; other rows only show the value
+    private bool Editable => Path != null && IsLeaf && Service.CanEdit && Service.Edit!.WhyNotEditable(Path) == null;
     private bool Inline => Editable;
     private JNode? Typed => Row.Value is null or JNull ? Row.Inherited : Row.Value;
     private Kind CurrentKind => Typed switch { JBool => Kind.Bool, JNumber => Kind.Number, _ => Kind.String };

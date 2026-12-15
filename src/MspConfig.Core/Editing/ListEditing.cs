@@ -22,9 +22,10 @@ public sealed partial class EditSession
         if (steps.Length >= 2 && steps[0] == "datamodel")
         {
             if (steps[1] == "restrictions") { why = "Restrictions are not edited here yet."; return EditKind.Plain; }
-            if (steps.Length > 3 && steps[1] == "simulation_settings" && steps[2] == "SEL" && SelRefKeys.Contains(steps[3]))
+            // a generic has no merge to rewrite the references and no region items: its lists are plain lists
+            if (!IsGeneric && steps.Length > 3 && steps[1] == "simulation_settings" && steps[2] == "SEL" && SelRefKeys.Contains(steps[3]))
             { why = "These simulation settings hold layer references and are not edited here yet."; return EditKind.Plain; }
-            if (steps.Length >= 4 && steps[1] == "meta" && steps[3] == "layer_info_properties") return EditKind.Info;
+            if (!IsGeneric && steps.Length >= 4 && steps[1] == "meta" && steps[3] == "layer_info_properties") return EditKind.Info;
             if (UnitLength(steps) > 0) return EditKind.List;
         }
         return EditKind.Plain;
@@ -167,7 +168,7 @@ public sealed partial class EditSession
         var node = Find(viewPath);
         if (node == null) return null;
 
-        if (steps.Length >= 4 && steps[1] == "meta" && steps[3] == "layer_info_properties")
+        if (!IsGeneric && steps.Length >= 4 && steps[1] == "meta" && steps[3] == "layer_info_properties")
         {
             if (steps.Length == 4) return new ListActions(false, false, 0, 0, false, true, false, false);
             if (steps.Length == 5 && int.TryParse(steps[4], out var k) && node.Note != null)
@@ -179,7 +180,7 @@ public sealed partial class EditSession
         var isItem = parent is { Children: null, Value: JArray } && int.TryParse(steps[^1], out _);
         var isList = node is { Children: null, Value: JArray };
         if (!isItem && !isList) return null;
-        var canReset = KeyOp.Navigate(Document, steps[..UnitLength(steps)]) != null;
+        var canReset = !IsGeneric && KeyOp.Navigate(Document, steps[..UnitLength(steps)]) != null;
         var index = isItem ? int.Parse(steps[^1]) : 0;
         var count = isItem ? ((JArray)parent!.Value!).Count : ((JArray)node.Value!).Count;
         return new ListActions(isList, isItem, index, count, canReset, false, false, false);

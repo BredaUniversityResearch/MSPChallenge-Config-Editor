@@ -31,9 +31,9 @@ Not yet: lists, info properties, editing a generic (impact check), templates and
 ### Inline editing (replaces the footer editor)
 
 - Single values of a region show an input in the row (checkbox for booleans); Enter or leaving the field applies. Numbers use JSON
-  number syntax (red border when invalid). Rows that cannot be edited, and all rows of a generic, show the plain value.
+  number syntax (red border when invalid). Rows that cannot be edited show the plain value.
 - The `⋮` button on a value row (hover, selected row, always on touch screens) opens a menu. Region rows: Reset to generic (not for
-  values that come from the generic), Set NULL, Copy value, Paste value (after a copy). Generic rows: Copy value.
+  values that come from the generic), Set NULL, Copy value, Paste value (after a copy). Generic rows: Set NULL, Copy value, Paste value (no reset: a generic has nothing to reset to).
 - The footer only shows the path of the selected row.
 
 ## M4c-1: lists and layer info properties
@@ -49,3 +49,19 @@ Not yet: lists, info properties, editing a generic (impact check), templates and
 - **Not editable yet:** `restrictions`, and the layer-reference lists of the SEL settings (`shipping_lane_layers`, `port_layers`,
   `restriction_layer_exceptions`, `heatmap_settings`, `risk_heatmap_settings`): the merge rewrites their layer names, so
   editing them needs the name mapping. The layers list itself (add, remove, move a layer) is M5.
+
+## M4c-2: editing a generic
+
+- A **generic without parent** gets an edit session like a region (a generic with a parent, and a template, stay read only). Its pool
+  is empty, so every value is its own: values are written as typed, there is no *Reset*, and lists (also the layer info properties
+  and the SEL layer references) are plain lists: add, duplicate, move, remove. Same inline inputs, schema controls and undo/redo.
+- **Impact check.** The save panel of a generic merges every region that uses it with the old and the new generic and lists, per
+  region: the number of final values that change (first five paths), new merge warnings, and a merge error. A region that can no
+  longer be merged (for example a layer it refers to was renamed) **blocks** the save; the rest is shown, not blocking. Generics
+  below it are counted but not compared; regions outside the open folder cannot be checked. `ConfigSaver` runs the same check
+  itself when no report is given, so a save path without the panel is covered too.
+- The save writes only the generic file (metadata stamped, verified by reading back). Regions are not touched; an override that now
+  equals the generic is removed when that region is saved.
+- After a save the "changes" list counts from what is on disk now (it counted from the moment of opening before).
+- **Not yet:** add or remove a generic layer and the `layer_names` map (with M5, together with *add layer* for regions); renaming a
+  generic layer rewrites regions (phase 2). The "Region values" column is rebuilt when the generic is opened again.

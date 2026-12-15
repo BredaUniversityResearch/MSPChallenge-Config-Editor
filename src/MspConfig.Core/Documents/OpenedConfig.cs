@@ -83,6 +83,13 @@ public static class ConfigOpener
         return Complete(BuildRegion(entry, doc, pool, chain, issues), entry, doc, issues);
     }
 
+    /// <summary>Opens a document without parent again after an edit (a generic): the same as opening it.</summary>
+    public static OpenedConfig RebuildPlain(FileEntry entry, JObject doc)
+    {
+        var issues = new List<Issue>();
+        return Complete(Plain(entry, doc, converted: false), entry, doc, issues);
+    }
+
     private static OpenedConfig OpenRegion(FileEntry entry, JObject doc, IParentSource source, List<Issue> issues)
     {
         JObject pool;

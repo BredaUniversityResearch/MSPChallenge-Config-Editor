@@ -23,6 +23,7 @@ public static class ConfigSaver
     public static IReadOnlyList<string[]> PrunePlan(EditSession s)
     {
         var plan = new List<string[]>();
+        if (s.IsGeneric) return plan; // a generic has no pool: nothing equals it
         void Walk(ViewNode n, List<string> path)
         {
             foreach (var c in n.Children ?? new())
@@ -53,7 +54,7 @@ public static class ConfigSaver
     }
 
     public static async Task<SaveResult> SaveAsync(EditSession s, ConfigSet set, bool overwrite = false,
-        DateTime? now = null, CancellationToken ct = default)
+        DateTime? now = null, CancellationToken ct = default, ImpactReport? impact = null)
     {
         var none = Array.Empty<string>();
         var errors = s.Opened.Issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
@@ -64,6 +65,18 @@ public static class ConfigSaver
         long? expected = overwrite ? null : s.Entry.LastModified;
         if (expected != null && await store.GetLastModifiedAsync(s.Entry.Path, ct) != expected)
             return new SaveResult(SaveStatus.Conflict, "The file changed on disk since it was opened.", none, Array.Empty<Issue>());
+
+        // a generic: no region may get a merge error from the change
+        if (s.IsGeneric)
+        {
+            impact ??= await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document, null, ct);
+            if (impact.Blocks)
+            {
+                var bad = impact.Regions.Where(r => r.Error != null).ToList();
+                return new SaveResult(SaveStatus.Blocked, $"{bad.Count} region(s) could not be merged with this change.", none,
+                    bad.Select(r => new Issue(IssueSeverity.Error, "region_merge", r.Region.Path, r.Error!)).ToList());
+            }
+        }
 
         // the values that moved to the generic leave the file
         var removed = new List<string>();
@@ -98,6 +111,8 @@ public static class ConfigSaver
         s.Entry.LastModified = written.LastModified;
         s.Entry.Size = bytes.Length;
         s.MarkSaved();
+        if (s.IsGeneric)
+            return new SaveResult(SaveStatus.Saved, impact is { Regions.Count: > 0 } i ? $"Saved. {i.Affected} of {i.Regions.Count} region(s) change." : "Saved.", removed, Array.Empty<Issue>());
         return new SaveResult(SaveStatus.Saved, removed.Count == 0 ? "Saved." : $"Saved. {removed.Count} value(s) now equal to the generic were removed from the file.", removed, Array.Empty<Issue>());
     }
 }

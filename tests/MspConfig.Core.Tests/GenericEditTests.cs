@@ -1,0 +1,160 @@
+using MspConfig.Core.Documents;
+using MspConfig.Core.Editing;
+using MspConfig.Core.Json;
+using MspConfig.Core.Merge;
+using MspConfig.Core.Store;
+using MspConfig.Stores;
+using static MspConfig.Core.Tests.T;
+
+namespace MspConfig.Core.Tests;
+
+public class GenericEditTests
+{
+    private const string Shipping = "datamodel/simulation_settings/SEL/shipping_lane_layers";
+
+    private static async Task<(ConfigSet Set, EditSession Session)> OpenGeneric(MemoryConfigStore? store = null)
+    {
+        store ??= new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", Region);
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var opened = await ConfigOpener.OpenAsync(set, set.Find("gen.json")!);
+        return (set, EditSession.Open(opened)!);
+    }
+
+    [Fact]
+    public async Task A_generic_without_parent_has_an_edit_session_and_a_scalar_is_written_to_it()
+    {
+        var (_, s) = await OpenGeneric();
+        Assert.NotNull(s);
+        Assert.True(s.IsGeneric);
+        Assert.Null(s.WhyNotEditable("datamodel/meta/0/layer_short"));
+        Assert.True(s.Set("datamodel/meta/0/layer_short", new JString("z")).Ok);
+        Assert.Equal("z", ((JString)s.Find("datamodel/meta/0/layer_short")!.Value!).Value);
+        Assert.True(s.Dirty);
+        Assert.Contains("datamodel/meta/0/layer_short", s.ChangedPaths());
+        Assert.True(s.Undo());
+        Assert.False(s.Dirty);
+    }
+
+    [Fact]
+    public async Task A_generic_has_nothing_to_reset_to_and_its_own_null_is_kept()
+    {
+        var (_, s) = await OpenGeneric();
+        Assert.False(s.Reset("datamodel/meta/0/layer_short").Ok);
+        Assert.True(s.SetNone("datamodel/meta/0/layer_short").Ok);
+        Assert.IsType<JNull>(s.Document.GetObject("datamodel")!.GetArray("meta")!.Items[0].As<JObject>().Get("layer_short"));
+    }
+
+    [Fact]
+    public async Task Lists_of_a_generic_are_plain_lists_also_the_info_properties_and_the_simulation_references()
+    {
+        var (_, s) = await OpenGeneric();
+        const string info = "datamodel/meta/0/layer_info_properties";
+        Assert.True(s.ListAdd(info).Ok);
+        Assert.Equal(3, ((JArray)s.Find(info)!.Value!).Count);
+        Assert.Null(s.WhyNotEditable(info + "/0/x"));
+        Assert.True(s.Set(info + "/0/x", new JNumber("7")).Ok);
+        Assert.True(s.ListRemove(info, 1).Ok);
+        Assert.Equal(2, ((JArray)s.Find(info)!.Value!).Count);
+        Assert.False(s.ListActionsFor(info)!.CanReset);
+
+        Assert.True(s.ListAdd(Shipping, new JString("B")).Ok);
+        Assert.Equal(3, ((JArray)s.Find(Shipping)!.Value!).Count);
+    }
+
+    [Fact]
+    public async Task A_generic_with_a_parent_and_a_template_are_not_edited()
+    {
+        const string child = """{"metadata":{"parent":"gen"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_geotype":"point"}]}}""";
+        var store = new MemoryConfigStore().Add("gen.json", Generic).Add("g2.json", child);
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        // a config with a parent that holds generic names only is a region for the editor: its session is a region one
+        var opened = await ConfigOpener.OpenAsync(set, set.Find("g2.json")!);
+        Assert.False(EditSession.Open(opened)?.IsGeneric ?? false);
+    }
+
+    [Fact]
+    public async Task The_impact_names_the_values_that_change_in_a_region()
+    {
+        var (set, s) = await OpenGeneric();
+        s.Set("datamodel/meta/0/layer_geotype", new JString("raster"));   // the region inherits it
+        s.Set("datamodel/meta/0/layer_short", new JString("z"));          // the region overrides it
+        var r = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+        Assert.Equal(1, r.Regions.Count);
+        var one = r.Regions[0];
+        Assert.Equal("r.json", one.Region.Path);
+        Assert.Equal(1, one.Changed);
+        Assert.Equal(new[] { "datamodel/meta/0/layer_geotype" }, one.Paths);
+        Assert.False(r.Blocks);
+        Assert.Equal(1, r.Affected);
+    }
+
+    [Fact]
+    public async Task A_change_nobody_inherits_changes_nothing()
+    {
+        var (set, s) = await OpenGeneric();
+        s.Set("datamodel/meta/0/layer_short", new JString("z"));
+        var r = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+        Assert.Equal(0, r.Affected);
+    }
+
+    [Fact]
+    public async Task A_new_unresolved_reference_is_a_new_issue_and_does_not_block()
+    {
+        var (set, s) = await OpenGeneric();
+        s.Set("datamodel/simulation_settings/SEL/country_border_layer", new JString("Missing"));
+        var r = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+        Assert.Equal(1, r.Regions.Count);
+        var one = r.Regions[0];
+        Assert.True(one.NewIssues.Any(i => i.Contains("Missing")), string.Join(" | ", one.NewIssues) + " / changed " + one.Changed + string.Join(",", one.Paths));
+        Assert.False(r.Blocks);
+    }
+
+    [Fact]
+    public async Task Renaming_a_generic_layer_that_a_region_uses_blocks_the_save()
+    {
+        var (set, s) = await OpenGeneric();
+        Assert.True(s.Set("datamodel/meta/0/msp_config_generic_name", new JString("Z")).Ok);
+        var r = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+        Assert.True(r.Blocks);
+        var save = await ConfigSaver.SaveAsync(s, set);
+        Assert.Equal(SaveStatus.Blocked, save.Status);
+        Assert.Contains(save.Blocking, i => i.Path == "r.json");
+        // nothing was written
+        Assert.Contains("\"A\"", System.Text.Encoding.UTF8.GetString(await set.Store.ReadAsync("gen.json")));
+    }
+
+    [Fact]
+    public async Task A_generic_is_saved_read_back_and_the_regions_are_not_touched()
+    {
+        var (set, s) = await OpenGeneric();
+        var regionBefore = await set.Store.ReadAsync("r.json");
+        s.Set("datamodel/meta/0/layer_geotype", new JString("raster"));
+        var save = await ConfigSaver.SaveAsync(s, set, now: new DateTime(2026, 12, 15));
+        Assert.True(save.Ok, save.Message);
+        Assert.Contains("1 of 1 region(s) change", save.Message);
+        Assert.False(s.Dirty);
+        Assert.Equal(regionBefore, await set.Store.ReadAsync("r.json"));
+
+        var back = JsonReader.Parse(System.Text.Encoding.UTF8.GetString(await set.Store.ReadAsync("gen.json"))).Root;
+        Assert.Equal("raster", ((JString)back.GetObject("datamodel")!.GetArray("meta")!.Items[0].As<JObject>().Get("layer_geotype")!).Value);
+        Assert.Equal("15/12/2026", ((JString)back.GetObject("metadata")!.Get("date_modified")!).Value);
+    }
+
+    [Fact]
+    public async Task A_region_override_that_now_equals_the_generic_shows_as_same_as_inherited_and_is_pruned_on_its_save()
+    {
+        var (set, g) = await OpenGeneric();
+        g.Set("datamodel/meta/0/layer_short", new JString("changed")); // what region r sets
+        Assert.True((await ConfigSaver.SaveAsync(g, set)).Ok);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var opened = await ConfigOpener.OpenAsync(set, set.Find("r.json")!);
+        var r = EditSession.Open(opened)!;
+        Assert.True(r.Find("datamodel/meta/0/layer_short")!.SameAsInherited);
+        Assert.Contains("datamodel/meta/0/layer_short", ConfigSaver.PrunePlan(r).Select(p => string.Join("/", p)));
+    }
+}

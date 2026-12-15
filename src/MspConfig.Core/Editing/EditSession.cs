@@ -11,14 +11,17 @@ public sealed record EditResult(bool Ok, string? Error = null)
 }
 
 /// <summary>
-/// The editing state of one open region (design 7): commands on the region document with undo/redo, and the
-/// re-merged, labelled view after each of them. Edits go to the region document only; the pool is read only.
+/// The editing state of one open region or generic (design 7): commands on the document with undo/redo, and the
+/// re-merged, labelled view after each of them. Edits go to the open document only; the pool is read only.
+/// A generic without parent has an empty pool: all its values are its own, and its view carries no labels.
 /// </summary>
 public sealed partial class EditSession
 {
     private readonly List<EditCommand> _stack = new();
     private int _pos, _savedPos;
-    private readonly JObject _original;
+    private JObject _original;
+
+    private readonly JObject _emptyPool = new();
 
     private EditSession(OpenedConfig opened)
     {
@@ -26,14 +29,30 @@ public sealed partial class EditSession
         _original = (JObject)opened.Document.DeepClone();
     }
 
-    /// <summary>Starts a session for a region whose parent chain resolved; null otherwise.</summary>
-    public static EditSession? Open(OpenedConfig opened) =>
-        opened is { Kind: ConfigKind.Region, Pool: not null, ShowLabels: true } ? new EditSession(opened) : null;
+    /// <summary>Starts a session for a region whose parent chain resolved, or a generic without parent; null otherwise.</summary>
+    public static EditSession? Open(OpenedConfig opened)
+    {
+        if (opened is { Kind: ConfigKind.Region, Pool: not null, ShowLabels: true }) return new EditSession(opened);
+        if (opened is { Kind: ConfigKind.Generic, ShowLabels: false, Entry.IsTemplate: false } && !HasParent(opened.Document))
+            return new EditSession(opened);
+        return null;
+    }
+
+    private static bool HasParent(JObject doc)
+    {
+        try { return ParentChain.ParentOf(doc) != null; }
+        catch (ParentProblemException) { return true; }
+    }
+
+    /// <summary>True for a generic: the pool is empty and every value of the document is its own.</summary>
+    public bool IsGeneric => Opened.Kind == ConfigKind.Generic;
 
     public OpenedConfig Opened { get; private set; }
     public FileEntry Entry => Opened.Entry;
     public JObject Document => Opened.Document;
-    public JObject Pool => Opened.Pool!;
+    public JObject Pool => Opened.Pool ?? _emptyPool;
+    /// <summary>The document as it was opened (what the impact check compares against).</summary>
+    public JObject OriginalDocument => _original;
     public bool Dirty => _pos != _savedPos;
     public bool CanUndo => _pos > 0;
     public bool CanRedo => _pos < _stack.Count;
@@ -48,7 +67,7 @@ public sealed partial class EditSession
         return list;
     }
 
-    private static void Diff(JNode? a, JNode? b, string path, List<string> into)
+    internal static void Diff(JNode? a, JNode? b, string path, List<string> into)
     {
         if (a is JObject x && b is JObject y)
         {
@@ -129,6 +148,7 @@ public sealed partial class EditSession
         if (WhyNotEditable(viewPath) is { } why) return EditResult.Fail(why);
         var steps = Steps(viewPath);
         var kind = Classify(steps, out _);
+        if (IsGeneric) return EditResult.Fail("A generic has nothing to reset to.");
         if (kind == EditKind.Info) return InfoSet(steps, null);
         if (kind == EditKind.List) return ResetList(viewPath);
         if (KeyOp.Navigate(Document, steps) == null) return EditResult.Done; // nothing of its own
@@ -171,7 +191,13 @@ public sealed partial class EditSession
         return true;
     }
 
-    internal void MarkSaved() => _savedPos = _pos;
+    internal void MarkSaved()
+    {
+        _savedPos = _pos;
+        _original = (JObject)Document.DeepClone(); // later changes are counted from what is on disk now
+    }
 
-    private void Remerge() => Opened = ConfigOpener.Rebuild(Entry, Document, Pool, Opened.Chain);
+    private void Remerge() => Opened = IsGeneric
+        ? ConfigOpener.RebuildPlain(Entry, Document)
+        : ConfigOpener.Rebuild(Entry, Document, Pool, Opened.Chain);
 }

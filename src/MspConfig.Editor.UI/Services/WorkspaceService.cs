@@ -49,6 +49,52 @@ public sealed class WorkspaceService
     public bool Dirty => Edit?.Dirty == true;
     public bool CanEdit => Edit != null && SelectedWorkspace?.Store.Capabilities.CanWrite == true;
     public SaveResult? LastSave { get; private set; }
+
+    /// <summary>The impact of the edited generic on the regions of the folder (null until computed, and after each edit).</summary>
+    public ImpactReport? Impact { get; private set; }
+    public bool ImpactBusy { get; private set; }
+    public (int Done, int Total)? ImpactProgress { get; private set; }
+    public string? ImpactError { get; private set; }
+    private int _impactVersion;
+
+    /// <summary>Starts the impact check when a generic with unsaved changes needs one (called while the save panel is shown).</summary>
+    public void EnsureImpact()
+    {
+        if (Edit is not { IsGeneric: true } e || SelectedWorkspace is not { } w || Impact != null || ImpactBusy || ImpactError != null) return;
+        _ = RunImpactAsync(e, w);
+    }
+
+    private async Task RunImpactAsync(EditSession e, Workspace w)
+    {
+        var version = _impactVersion;
+        ImpactBusy = true;
+        ImpactProgress = null;
+        await Task.Yield(); // not a redraw from inside the render that asked for the check
+        Changed?.Invoke();
+        ImpactReport? report = null;
+        string? error = null;
+        try
+        {
+            // a copy: the user may keep editing while the regions are merged
+            var after = (JObject)e.Document.DeepClone();
+            report = await ImpactChecker.CheckAsync(w.Set, e.Entry, e.OriginalDocument, after,
+                new Progress<(int Done, int Total)>(p => { if (version == _impactVersion) { ImpactProgress = p; Changed?.Invoke(); } }));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { error = ex.Message; }
+        ImpactBusy = false;
+        if (version != _impactVersion) { Changed?.Invoke(); EnsureImpact(); return; } // edited meanwhile: again
+        Impact = report;
+        ImpactError = error;
+        Changed?.Invoke();
+    }
+
+    private void ResetImpact()
+    {
+        _impactVersion++;
+        Impact = null;
+        ImpactError = null;
+        ImpactProgress = null;
+    }
     public bool SaveBusy { get; private set; }
     /// <summary>A selection waiting for the user to decide about the unsaved changes.</summary>
     public PendingSelection? PendingSelect { get; private set; }
@@ -123,6 +169,7 @@ public sealed class WorkspaceService
         PendingSelect = null;
         LastSave = null;
         Edit = null;
+        ResetImpact();
         SelectedWorkspace = w;
         SelectedFile = file;
         _current = null;
@@ -178,6 +225,7 @@ public sealed class WorkspaceService
 
     private void Rebind()
     {
+        ResetImpact();
         if (Edit != null) Columns?.Rebind(Edit.Opened);
         Changed?.Invoke();
     }
@@ -188,7 +236,7 @@ public sealed class WorkspaceService
         if (Edit == null || w == null || SaveBusy) return;
         SaveBusy = true;
         Changed?.Invoke();
-        try { LastSave = await ConfigSaver.SaveAsync(Edit, w.Set, overwrite); }
+        try { LastSave = await ConfigSaver.SaveAsync(Edit, w.Set, overwrite, impact: Impact); }
         catch (Exception e) when (e is not OperationCanceledException) { LastSave = new SaveResult(SaveStatus.Failed, e.Message, Array.Empty<string>(), Array.Empty<Issue>()); }
         SaveBusy = false;
         Rebind();
