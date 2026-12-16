@@ -46,9 +46,22 @@ Not yet: lists, info properties, editing a generic (impact check), the Scriban f
 - **Layer info properties** are merged by `property_name`: setting a field writes only that field to the region's item (created when
   needed); typing the generic's value, or *Reset*, removes the field again and an item that only names a generic property is dropped.
   *Add property…* (on the list) adds a region-only property as a copy of the layer's last one; *Remove property* works for those only.
-- **Not editable yet:** `restrictions`, and the layer-reference lists of the SEL settings (`shipping_lane_layers`, `port_layers`,
+- **Not editable yet:** the layer-reference lists of the SEL settings (`shipping_lane_layers`, `port_layers`,
   `restriction_layer_exceptions`, `heatmap_settings`, `risk_heatmap_settings`): the merge rewrites their layer names, so
   editing them needs the name mapping. The layers list itself (add, remove, move a layer) is M5.
+
+## Restrictions
+
+- A restriction is an object; the view groups the entries of the final config under `startlayer|endlayer` (generic entries first,
+  then the file's own, groups in order of first appearance). That is why they are not listed in file order, and why a new
+  entry shows up in the group of its two layers.
+- A file edits **its own** entries: their fields are inline inputs (layer names are dropdowns, `type` and `sort` enums). An entry of the
+  generic is read-only in a region (the row says so); a generic without parent edits all of them.
+- `⋮` menu: *Add restriction* (on `restrictions` or a group: a copy of the group's last entry, or a new one between the first layers),
+  *Duplicate restriction* (also for a generic entry: the copy is the region's own), *Remove restriction* (own entries only).
+  No move: the position follows from the layers.
+- Every change rewrites the file's restrictions object, regrouped under the keys of its entries. Changing `startlayer` or `endlayer`
+  moves the entry to another group, so the selected row jumps with it. An entry is found again as the k-th own entry of its group.
 
 ## M4c-2: editing a generic
 

@@ -72,7 +72,7 @@
             <div class="menu" style="@MenuStyle" @onclick:stopPropagation>
                 @if (_la is { IsList: true })
                 {
-                    <button @onclick="AddItem">@(IsLayers ? "Add layer" : "Add item")</button>
+                    <button @onclick="AddItem">@(IsLayers ? "Add layer" : _la.IsRestriction ? "Add restriction" : "Add item")</button>
                     @if (IsLayers && Service.Edit is { IsGeneric: false } re && re.GenericLayerNames().Count > 0)
                     {
                         <div class="menu-add">
@@ -87,10 +87,16 @@
                 }
                 @if (_la is { IsItem: true })
                 {
-                    <button @onclick="DuplicateItem">@(IsLayers ? "Duplicate layer" : "Duplicate item")</button>
-                    <button disabled="@(_la.Index == 0)" @onclick="() => MoveItem(-1)">Move up</button>
-                    <button disabled="@(_la.Index >= _la.Count - 1)" @onclick="() => MoveItem(1)">Move down</button>
-                    <button @onclick="RemoveItem">@(IsLayers ? "Remove layer" : "Remove item")</button>
+                    <button @onclick="DuplicateItem">@(IsLayers ? "Duplicate layer" : _la.IsRestriction ? "Duplicate restriction" : "Duplicate item")</button>
+                    @if (!_la.IsRestriction)
+                    {
+                        <button disabled="@(_la.Index == 0)" @onclick="() => MoveItem(-1)">Move up</button>
+                        <button disabled="@(_la.Index >= _la.Count - 1)" @onclick="() => MoveItem(1)">Move down</button>
+                    }
+                    @if (!_la.IsRestriction || _la.CanRemoveRestriction)
+                    {
+                        <button @onclick="RemoveItem">@(IsLayers ? "Remove layer" : _la.IsRestriction ? "Remove restriction" : "Remove item")</button>
+                    }
                 }
                 @if (Editable || (Service.CanEdit && Path != null && !IsLeaf))
                 {
@@ -209,7 +215,7 @@
     private string? DragAttr => CanDrag ? "true" : null;
     private string? DragList => CanDrag ? ParentPath : null;
     private string? DragIdx => CanDrag ? _la!.Index.ToString() : null;
-    private bool CanDrag => _la is { IsItem: true } && Service.CanEdit && Path != null;
+    private bool CanDrag => _la is { IsItem: true, IsRestriction: false } && Service.CanEdit && Path != null;
 
     private void RemoveItem() => Run(s => s.ListRemove(ParentPath, _la!.Index));
     private void MoveItem(int delta) => Run(s => s.ListMove(ParentPath, _la!.Index, delta));

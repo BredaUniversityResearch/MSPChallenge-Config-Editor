@@ -8,11 +8,11 @@ namespace MspConfig.Core.Editing;
 /// <summary>What a row of the view offers in the list menu.</summary>
 public sealed record ListActions(
     bool IsList, bool IsItem, int Index, int Count, bool CanReset, bool IsInfoList, bool IsInfoItem, bool CanRemoveInfo,
-    bool IsNameMap = false, bool IsNameEntry = false);
+    bool IsNameMap = false, bool IsNameEntry = false, bool IsRestriction = false, bool CanRemoveRestriction = false);
 
 public sealed partial class EditSession
 {
-    private enum EditKind { Plain, List, Info }
+    private enum EditKind { Plain, List, Info, Restriction }
 
     // SEL keys whose layer references the merge rewrites (generic names become region layer names): not editable yet
     private static readonly string[] SelRefKeys =
@@ -24,7 +24,7 @@ public sealed partial class EditSession
         why = null;
         if (steps.Length >= 2 && steps[0] == "datamodel")
         {
-            if (steps[1] == "restrictions") { why = "Restrictions are not edited here yet."; return EditKind.Plain; }
+            if (steps[1] == "restrictions") { why = RestrictionWhy(steps); return EditKind.Restriction; }
             // a generic has no merge to rewrite the references and no region items: its lists are plain lists
             if (!IsGeneric && steps.Length > 3 && steps[1] == "simulation_settings" && steps[2] == "SEL" && SelRefKeys.Contains(steps[3]))
             { why = "These simulation settings hold layer references and are not edited here yet."; return EditKind.Plain; }
@@ -98,6 +98,7 @@ public sealed partial class EditSession
     public EditResult ListAdd(string listPath, JNode? item = null)
     {
         var steps = Steps(listPath);
+        if (IsRestrictionPath(steps)) return RestrictionAdd(steps);
         if (IsLayerList(steps) && item == null) return LayerAdd();
         if (Classify(steps, out var why) != EditKind.List) return EditResult.Fail(why ?? "This is not a list that can be edited.");
         return InUnit(steps, steps, "Add an item to " + listPath, (root, inner) =>
@@ -118,14 +119,16 @@ public sealed partial class EditSession
         _ => like.DeepClone(),
     };
 
-    public EditResult ListDuplicate(string listPath, int index) => IsLayerList(Steps(listPath)) ? LayerDuplicate(index) : ListChange(listPath, index, "Duplicate item " + index + " of " + listPath, (a, i) =>
+    public EditResult ListDuplicate(string listPath, int index) => IsRestrictionPath(Steps(listPath)) ? RestrictionDuplicate(Steps(listPath), index) : IsLayerList(Steps(listPath)) ? LayerDuplicate(index) : ListChange(listPath, index, "Duplicate item " + index + " of " + listPath, (a, i) =>
     {
         a.Items.Insert(i + 1, a.Items[i].DeepClone());
         a.Items[i + 1].Parent = a;
         return true;
     });
 
-    public EditResult ListRemove(string listPath, int index) => IsLayerList(Steps(listPath))
+    public EditResult ListRemove(string listPath, int index) => IsRestrictionPath(Steps(listPath))
+        ? RestrictionRemove(Steps(listPath), index)
+        : IsLayerList(Steps(listPath))
         ? LayerChange(index, "Remove layer " + index, (a, i) => { a.Items.RemoveAt(i); return true; })
         : ListChange(listPath, index, "Remove item " + index + " of " + listPath, (a, i) =>
     {
@@ -185,6 +188,7 @@ public sealed partial class EditSession
         if (steps.Length < 2 || steps[0] != "datamodel") return null;
         var node = Find(viewPath);
         if (node == null) return null;
+        if (steps[1] == "restrictions") return RestrictionActions(steps);
         if (IsLayerList(steps)) return new ListActions(true, false, 0, OwnLayers?.Count ?? 0, false, false, false, false);
         if (IsLayerItem(steps)) return new ListActions(false, true, int.Parse(steps[2]), OwnLayers?.Count ?? 0, false, false, false, false);
 
@@ -300,10 +304,11 @@ public sealed partial class EditSession
         var steps = Steps(objectPath);
         if (steps.Length == 0 || steps[0] == "metadata" || Classify(steps, out var why) is var k && why != null) return Array.Empty<string>();
         if (k == EditKind.Info && steps.Length != 5) return Array.Empty<string>();
+        if (k == EditKind.Restriction && steps.Length != 4) return Array.Empty<string>();
         var have = ViewTree.Rows(node).Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
         return schema.PropertyNames(objectPath)
             .Where(n => !have.Contains(n) && !n.StartsWith("//", StringComparison.Ordinal))
-            .Where(n => IsGeneric || schema.Lookup(objectPath + "/" + n) is { } f && (f.Overridable || f.OverridableForced))
+            .Where(n => IsGeneric || k == EditKind.Restriction || schema.Lookup(objectPath + "/" + n) is { } f && (f.Overridable || f.OverridableForced))
             .ToList();
     }
 
@@ -316,6 +321,7 @@ public sealed partial class EditSession
         var steps = Steps(objectPath).Append(field).ToArray();
         var kind = Classify(steps, out _);
         if (kind == EditKind.Info) return InfoSet(steps, value);
+        if (kind == EditKind.Restriction) return RestrictionSet(steps, value);
         if (kind == EditKind.List) return ListSetValue(steps, value);
         return Run(new CommandBuilder(Document, Pool).Put(steps, value, "Add " + string.Join("/", steps), string.Join("/", steps)));
     }

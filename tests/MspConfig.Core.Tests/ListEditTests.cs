@@ -72,14 +72,14 @@ public class ListEditTests
         Assert.True(item.IsItem);
         Assert.Equal(0, item.Index);
         Assert.Null(s.ListActionsFor("datamodel/meta/0/layer_geotype"));
-        Assert.Null(s.ListActionsFor("datamodel/restrictions"));
+        Assert.True(s.ListActionsFor("datamodel/restrictions")!.IsRestriction);
     }
 
     [Fact]
-    public async Task Restrictions_and_layer_reference_lists_are_not_edited()
+    public async Task Generic_restrictions_and_layer_reference_lists_are_not_edited()
     {
         var (_, s) = await EditTests.Open();
-        Assert.NotNull(s.WhyNotEditable("datamodel/restrictions/Own|A/0/v"));
+        Assert.NotNull(s.WhyNotEditable("datamodel/restrictions/A_r|B_r/0/v"));
         Assert.NotNull(s.WhyNotEditable("datamodel/simulation_settings/SEL/shipping_lane_layers/0"));
         Assert.False(s.ListAdd("datamodel/simulation_settings/SEL/shipping_lane_layers").Ok);
     }

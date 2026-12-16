@@ -142,6 +142,7 @@ public sealed partial class EditSession
         if (node == null) return "There is no such value.";
         if (node.Children != null || node.Value is JObject or JArray) return "Only single values can be edited.";
         if (kind == EditKind.Info && steps.Length != 6) return "Only the fields of a layer info property can be edited.";
+        if (kind == EditKind.Restriction && steps.Length != 5) return "Only the fields of a restriction can be edited.";
         return null;
     }
 
@@ -154,6 +155,7 @@ public sealed partial class EditSession
         var steps = Steps(viewPath);
         var kind = Classify(steps, out _);
         if (kind == EditKind.Info) return InfoSet(steps, value);
+        if (kind == EditKind.Restriction) return RestrictionSet(steps, value);
         if (kind == EditKind.List) return ListSetValue(steps, value);
         var node = Find(viewPath)!;
         // what the generic has here: the labelled value, or the value itself when it is not overridden
@@ -172,6 +174,7 @@ public sealed partial class EditSession
         var steps = Steps(viewPath);
         var kind = Classify(steps, out _);
         if (IsGeneric) return EditResult.Fail("A generic has nothing to reset to.");
+        if (kind == EditKind.Restriction) return EditResult.Fail("A restriction has no generic value to reset to.");
         if (kind == EditKind.Info) return InfoSet(steps, null);
         if (kind == EditKind.List) return ResetList(viewPath);
         if (KeyOp.Navigate(Document, steps) == null) return EditResult.Done; // nothing of its own

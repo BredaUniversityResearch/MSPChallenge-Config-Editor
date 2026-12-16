@@ -148,13 +148,24 @@ public static class ProvenanceBuilder
     }
 
     /// <summary>Generic name to layer name of the region's layers (the map the merge translates references with).</summary>
-    private static Dictionary<string, string> LayerNames(JObject rdm)
+    internal static Dictionary<string, string> LayerNames(JObject rdm)
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var e in rdm.GetArray("meta")?.Items.OfType<JObject>() ?? Enumerable.Empty<JObject>())
             if (Php.IsSet(e, "msp_config_generic_name") && Php.IsSet(e, "layer_name"))
                 map[Php.Str(e.Get("msp_config_generic_name"))] = Php.Str(e.Get("layer_name"));
         return map;
+    }
+
+    /// <summary>The key a restriction has in the final config: startlayer|endlayer, as the merge translates them.</summary>
+    internal static string RestrictionKey(JObject e, Dictionary<string, string>? names)
+    {
+        string Part(string k)
+        {
+            var v = e.Get(k) is JNull or null ? "" : Php.Str(e.Get(k));
+            return names == null ? v : Translate(v, names);
+        }
+        return Part("startlayer") + "|" + Part("endlayer");
     }
 
     private static string Translate(string reference, Dictionary<string, string> names)
