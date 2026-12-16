@@ -10,15 +10,15 @@
 set -euo pipefail
 
 SERVER_URL="https://github.com/BredaUniversityResearch/MSPChallenge-Server.git"
-SERVER_COMMIT="d6e5d75195ac4bf25d10ef7cb4342659fa2d22a8"
+SERVER_COMMIT="e17080ab69e5d6284e4cafdad70af4a5482645cf"
 CONFIGS=(Baltic_Sea_basic Eastern_Med_Sea_basic North_Sea_OR_ELSE_basic North_Sea_basic
          Northern_Mozambique_Channel_basic Western_Baltic_Sea_basic)
 # SHA-256 of <name>_1.json at SERVER_COMMIT (the pinned originals)
 SUMS="45e6bc1ea2062d86781c4da4b1b583c5bb4957d12eb5a5a2981df1b36737f10a  golden/src/Baltic_Sea_basic/Baltic_Sea_basic_1.json
-05f6f2ee025ba7c8b42dd650d5f36a0edc49aafac08e46d6329b7327242882d8  golden/src/Eastern_Med_Sea_basic/Eastern_Med_Sea_basic_1.json
-aa754b66d90b59452a4a74d2100fb7c74a83cb6d10e7edb5f15d4d2788ebebfd  golden/src/North_Sea_OR_ELSE_basic/North_Sea_OR_ELSE_basic_1.json
+a7ec0781ecc491e5709f44ddb3b03810544928e3547b9adc67d6f3994dec2cfe  golden/src/Eastern_Med_Sea_basic/Eastern_Med_Sea_basic_1.json
+c86207c6cad93c4eefb606dec5f11da1bf24f745cf6c0ea240b68ea6d878632a  golden/src/North_Sea_OR_ELSE_basic/North_Sea_OR_ELSE_basic_1.json
 f7b454fb577e8cb1af034fb525cca2d05948f2f0b0f164b01602569c63c7ef61  golden/src/North_Sea_basic/North_Sea_basic_1.json
-bda53713739c615ef5db07d833d8c90a72ba51c3f8480ba805c59302a8f088d2  golden/src/Northern_Mozambique_Channel_basic/Northern_Mozambique_Channel_basic_1.json
+fd8b7068335d0fb842a38aac5f9783dd2c64bdf79fc79a48546f26f3992e554e  golden/src/Northern_Mozambique_Channel_basic/Northern_Mozambique_Channel_basic_1.json
 e1d71fadd9e54d189aa360618c726db4db1de2b53837d51840ec09ee436345f4  golden/src/Western_Baltic_Sea_basic/Western_Baltic_Sea_basic_1.json"
 
 # git without the variables that an IDE or a hook can set (GIT_DIR would make git use another repository)

@@ -121,7 +121,7 @@
                   },
                   {
                     "type": "string",
-                    "pattern": "^(0|1),(0|1),(0|1)$"
+                    "pattern": "^[01],[01],[01]$"
                   }
                 ],
                 "x-ui-label": "Plan Types",
