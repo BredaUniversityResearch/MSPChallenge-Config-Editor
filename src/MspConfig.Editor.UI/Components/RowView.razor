@@ -4,7 +4,7 @@
 @using System.Text.RegularExpressions
 @if (PendingGen != null) { <div class="menu-backdrop" @onclick="Service.DiscardGenericEdit"></div> }
 @if (_field?.UiLabel is { } uiLabel) { <div class="ui-label">@uiLabel</div> }
-<div class="row @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
+<div class="row @(Problem != null ? "bad" : ProblemBelow ? "bad-below" : "") @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@(Problem != null ? Problem.Message + "\n" : "")@Full">
     <span class="cap">@ViewTree.Caption(Row, ItemLabelKey)</span>
     @if (OverrideCount > 0)
     {
@@ -144,6 +144,10 @@
     private bool _inList, _adding;
     private string _newName = "";
     private string? ItemLabelKey => Path is { } p && p.Contains('/') ? Schema.Lookup(ParentPath)?.ItemLabel : null;
+    private Issue? Problem => Path == null ? null
+        : Service.Current?.Issues.FirstOrDefault(i => i.Severity == IssueSeverity.Error && i.Path == Path);
+    private bool ProblemBelow => Path != null && !IsLeaf
+        && Service.Current?.Issues.Any(i => i.Severity == IssueSeverity.Error && i.Path.StartsWith(Path + "/", StringComparison.Ordinal)) == true;
     private string ParentPath => Path![..Path!.LastIndexOf('/')];
     private enum Ctl { Text, Bool, Select, Flag, Color }
     private static readonly Regex IntegerRx = new(@"^-?(0|[1-9]\d*)$", RegexOptions.Compiled);

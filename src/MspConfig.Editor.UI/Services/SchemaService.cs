@@ -6,7 +6,12 @@ namespace MspConfig.Editor.UI.Services;
 /// <summary>The field schema served by the folder service (api/schema); without it every field is edited by its value type.</summary>
 public sealed class SchemaService
 {
-    public FieldSchema? Current { get; private set; }
+    public FieldSchema? Current
+    {
+        get => _current;
+        private set { _current = value; MspConfig.Core.Documents.ConfigOpener.Schema = value; }
+    }
+    private FieldSchema? _current;
     /// <summary>Where the server got the schema from (MSP_SCHEMA file or URL, or the built-in copy).</summary>
     public string? Source { get; private set; }
     public string? Error { get; private set; }

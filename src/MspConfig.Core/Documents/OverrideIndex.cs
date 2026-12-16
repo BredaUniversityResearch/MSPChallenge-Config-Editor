@@ -177,7 +177,7 @@ public sealed class OverrideIndex
             OpenedConfig opened;
             // the stamp is taken before the read: a change during it shows up as stale next time
             var part = new Part(Stamp(region));
-            try { opened = await ConfigOpener.OpenAsync(set, region, ct); }
+            try { opened = await ConfigOpener.OpenAsync(set, region, ct, validate: false); }
             catch (Exception e) when (e is not OperationCanceledException) { index._parts[region.Path] = part; continue; }
             index.RegionsRebuilt++;
             index._parts[region.Path] = part;

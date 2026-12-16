@@ -138,3 +138,5 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 
 /* x-ui-label: the label the old editor showed, in a small font above the row; the field name stays */
 .ui-label { font-size: 9px; line-height: 10px; color: #8a94a3; padding: 2px 8px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.bad { background: #fde6e6; box-shadow: inset 3px 0 0 #c62828; }
+.row.bad-below { box-shadow: inset 3px 0 0 #e8a0a0; }

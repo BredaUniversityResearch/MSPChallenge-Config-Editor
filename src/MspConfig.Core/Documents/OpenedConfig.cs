@@ -34,7 +34,10 @@ public sealed class OpenedConfig
 
 public static class ConfigOpener
 {
-    public static async Task<OpenedConfig> OpenAsync(ConfigSet set, FileEntry entry, CancellationToken ct = default)
+    /// <summary>The schema the values are checked against when a config is opened or edited; null: no value checks.</summary>
+    public static Core.Schema.FieldSchema? Schema { get; set; }
+
+    public static async Task<OpenedConfig> OpenAsync(ConfigSet set, FileEntry entry, CancellationToken ct = default, bool validate = true)
     {
         JObject doc;
         IParentSource source;
@@ -64,15 +67,18 @@ public static class ConfigOpener
                 break;
         }
 
-        return Complete(result, entry, doc, issues);
+        return Complete(result, entry, doc, issues, validate);
     }
 
-    private static OpenedConfig Complete(OpenedConfig result, FileEntry entry, JObject doc, List<Issue> issues)
+    private static OpenedConfig Complete(OpenedConfig result, FileEntry entry, JObject doc, List<Issue> issues, bool validate = true)
     {
         if (entry.Kind is ConfigKind.Region or ConfigKind.Generic && ConfigSet.HasScribanKey(doc))
             issues.Add(new Issue(IssueSeverity.Error, "scriban_in_split", "", "A //scriban_ field in a region or generic config would reach the server through the split."));
         result.Issues.AddRange(issues);
         if (result.View != null) ViewIssues(result.View, "", result.Issues);
+        // a region file is checked by its own values: a wrong value of a generic is the generic's problem
+        if (validate && Schema is { } schema && result.View != null)
+            result.Issues.AddRange(Core.Schema.SchemaValidator.Validate(schema, result.Kind == ConfigKind.Region ? result.Document : result.Final));
         return result;
     }
 
