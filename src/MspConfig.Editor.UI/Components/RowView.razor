@@ -163,7 +163,7 @@
 
     // what the schema knows about the field picks the control; without it the value's own type does
     private Ctl Control =>
-        _field?.IsFlag == true && _kind == Kind.Number ? Ctl.Flag // a 0/1 enum with x-widget checkbox is a checkbox, not a list
+        _field?.IsFlag == true && _kind == Kind.Number ? Ctl.Flag // a 0/1 enum with x-ui-widget checkbox is a checkbox, not a list
         : _field?.Enum is { Count: > 0 } ? Ctl.Select
         : _field?.IsColor == true && _kind == Kind.String ? Ctl.Color
         : _kind == Kind.Bool ? Ctl.Bool : Ctl.Text;

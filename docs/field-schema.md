@@ -6,7 +6,7 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
   A broken `MSP_SCHEMA` falls back to the built-in copy. The server serves it at `GET /api/schema` (ETag, `X-Schema-Source`).
   A file is re-read when it changes, a URL at most once a minute; the browser reloads it on "refresh list" or a page reload.
 - **Used for:** `enum` -> dropdown; `x-format: "color"` (or `format: "color"`) -> text + colour picker (alpha kept);
-  `x-widget: "checkbox"` on a number -> 0/1 checkbox; `pattern`, `minimum`, `maximum` -> red border, value not applied;
+  `x-ui-widget: "checkbox"` on a number -> 0/1 checkbox; `pattern`, `minimum`, `maximum` -> red border, value not applied;
   `description` -> tooltip. Unknown keywords and unknown fields are ignored: the field is edited by its value type.
 - **Read subset:** `properties`, `patternProperties`, `items` (also the tuple form), local `$ref`, `oneOf`/`anyOf` at the field itself.
 - **Not used for:** the merge rules (C#, golden tests), and no validation of whole files (the config tools do that).
@@ -17,8 +17,8 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
 - `x-reference: "layer"`: dropdown of the layer names of the config itself (`layer_name`s; in a generic `msp_config_generic_name`).
 - `x-options-file`: dropdown fed by a line-delimited file in the data folder (`/app/data`, `GET /api/options/{name}`).
   Not a hard enum: a value that is not listed stays visible. On an array, put it on `items` (e.g. `layer_tags`).
-- `x-group`: section title shown above the first field of a group (layer items).
-- `x-format: "url"` with a `pattern`; `type: "integer"` -> integer-only validation; `x-widget: "checkbox"` on `enum [0,1]`.
+- `x-ui-section` / `x-ui-after` / `x-ui-sections`: display sections and order (see below).
+- `x-format: "url"` with a `pattern`; `type: "integer"` -> integer-only validation; `x-ui-widget: "checkbox"` on `enum [0,1]`.
 - `x-overridable: true`: by design a region may give its own value for this field (and everything below it).
 - `x-overridable-forced: true`: not by design, but regions override it in the data. The editor shows "should not be overridden"
   on such a value and allows changing or resetting it, not overriding it anew. Remove the flag once the data matches the generic.
@@ -29,5 +29,9 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
 
 - `x-options-file`: dropdown filled from `GET /api/options/{name}` (files in `MSP_DATA_DIR`).
 - `x-reference: layer`: dropdown of the layer names in the open config (not yet in the Region values rows).
-- `x-group`: a title is shown above the first row of each group.
+- `x-ui-section`: the section of a field; a title is shown above the first row of each section.
+- `x-ui-after`: the sibling field this one is placed after (like SQL AFTER); without it, alphabetical within the section.
+  A field with only `x-ui-after` takes the section of that field.
+- `x-ui-sections` (on the object): section order; unlisted sections follow alphabetically, unsectioned fields come first.
+- Objects without any `x-ui-*` keyword keep their document order.
 - `type: integer`: text input rejects non-integers.

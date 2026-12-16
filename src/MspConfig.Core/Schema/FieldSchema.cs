@@ -10,12 +10,12 @@ namespace MspConfig.Core.Schema;
 /// What the schema says about one field. Overridable ("x-overridable"): by design a region may give its own value.
 /// OverridableForced ("x-overridable-forced"): not by design, but regions do override it in the data. It may stay overridden
 /// (and be reset), but is not to be overridden anew. A field with neither flag is never overridden by a region.
-/// Format comes from "x-format" (or "format"), Widget from "x-widget".
+/// Format comes from "x-format" (or "format"), Widget from "x-ui-widget".
 /// </summary>
 public sealed record FieldInfo(
     IReadOnlyList<string> Types, IReadOnlyList<JNode>? Enum, string? Format, string? Pattern,
     double? Minimum, double? Maximum, string? Widget, string? Description,
-    IReadOnlyList<string>? EnumLabels = null, string? Reference = null, string? OptionsFile = null, string? Group = null,
+    IReadOnlyList<string>? EnumLabels = null, string? Reference = null, string? OptionsFile = null,
     bool Overridable = false, bool OverridableForced = false)
 {
     public bool IsInteger => Types.Contains("integer");
@@ -55,6 +55,60 @@ public sealed class FieldSchema
             if (node.Get("x-overridable-forced") is JBool f) { forced = f.Value; overridable = false; }
         }
         return Describe(node!) with { Overridable = overridable, OverridableForced = forced };
+    }
+
+
+    /// <summary>
+    /// The display order and sections of the keys of the object at <paramref name="parentPath"/>. Order comes from
+    /// x-ui-section / x-ui-after on its properties and x-ui-sections on the object (like SQL "ALTER TABLE ... AFTER"):
+    /// sections in the listed order (unlisted ones after, alphabetically), unsectioned fields first, within a section the
+    /// fields without a valid "after" alphabetically, each followed by the fields placed after it. A field with
+    /// x-ui-after but no section takes the section of its anchor. Keys the schema does not know come with the
+    /// unsectioned fields. Without any x-ui keyword on the object the order of <paramref name="keys"/> is kept.
+    /// </summary>
+    public IReadOnlyList<(string Key, string? Section)> Layout(string parentPath, IReadOnlyList<string> keys)
+    {
+        var node = Resolve(_root);
+        foreach (var step in parentPath.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            node = node == null ? null : Resolve(Step(node, step));
+            if (node == null) break;
+        }
+        var props = node?.GetObject("properties");
+        var listed = node?.GetArray("x-ui-sections")?.Items.OfType<JString>().Select(x => x.Value).ToList() ?? new List<string>();
+        bool any = props != null && props.Items.Any(p => p.Value is JObject o && (o.Get("x-ui-section") != null || o.Get("x-ui-after") != null));
+        if (!any && listed.Count == 0) return keys.Select(k => (k, (string?)null)).ToList();
+
+        string? SectionOfKey(string k, int hops = 0)
+        {
+            if (props?.Get(k) is not JObject o || hops > 32) return null;
+            if (o.GetString("x-ui-section") is { } sec) return sec;
+            return o.GetString("x-ui-after") is { } a ? SectionOfKey(a, hops + 1) : null;
+        }
+        // all schema properties and the unknown keys, so an "after" anchor that is not present still places its followers
+        var all = (props?.Items.Select(p => p.Key) ?? Enumerable.Empty<string>()).Concat(keys.Where(k => props?.Get(k) == null)).Distinct().ToList();
+        string? AfterOf(string k) =>
+            props?.Get(k) is JObject o && o.GetString("x-ui-after") is { } a && a != k && all.Contains(a) && SectionOfKey(a) == SectionOfKey(k) ? a : null;
+
+        var sections = all.Select(SectionOfKey).Distinct().OrderBy(x => x == null ? -1 : listed.IndexOf(x) is var i and >= 0 ? i : listed.Count)
+            .ThenBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+        var present = new HashSet<string>(keys);
+        var result = new List<(string, string?)>();
+        foreach (var sec in sections)
+        {
+            var inSec = all.Where(k => SectionOfKey(k) == sec).ToList();
+            var placed = new HashSet<string>();
+            void Place(string k)
+            {
+                if (!placed.Add(k)) return;
+                if (present.Contains(k)) result.Add((k, sec));
+                foreach (var c in inSec.Where(c => AfterOf(c) == k).OrderBy(c => c, StringComparer.OrdinalIgnoreCase)) Place(c);
+            }
+            foreach (var r in inSec.Where(k => AfterOf(k) == null).OrderBy(k => k, StringComparer.OrdinalIgnoreCase)) Place(r);
+            // a cycle of "after" fields has no root: keep them, alphabetically
+            foreach (var r in inSec.Where(k => !placed.Contains(k)).OrderBy(k => k, StringComparer.OrdinalIgnoreCase)) Place(r);
+        }
+        return result;
     }
 
     private JObject? Step(JObject n, string step)
@@ -105,9 +159,9 @@ public sealed class FieldSchema
         }
         return new FieldInfo(
             types, values, n.GetString("x-format") ?? n.GetString("format"), n.GetString("pattern"),
-            min, max, n.GetString("x-widget"), n.GetString("description") ?? n.GetString("title"),
+            min, max, n.GetString("x-ui-widget"), n.GetString("description") ?? n.GetString("title"),
             n.GetArray("x-enum-labels")?.Items.OfType<JString>().Select(x => x.Value).ToList(),
-            n.GetString("x-reference"), n.GetString("x-options-file") ?? ItemsString(n, "x-options-file"), n.GetString("x-group"));
+            n.GetString("x-reference"), n.GetString("x-options-file") ?? ItemsString(n, "x-options-file")); 
     }
 
     private JObject? ItemsOf(JObject n) => Resolve(n.Get("items") as JObject);

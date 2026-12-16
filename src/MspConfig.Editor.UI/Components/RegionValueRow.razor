@@ -86,7 +86,7 @@
     private bool IsBool => Value.Value is JBool;
 
     private Ctl Control =>
-        _field?.IsFlag == true && IsNumber ? Ctl.Flag // a 0/1 enum with x-widget checkbox is a checkbox, not a list
+        _field?.IsFlag == true && IsNumber ? Ctl.Flag // a 0/1 enum with x-ui-widget checkbox is a checkbox, not a list
         : _field?.Enum is { Count: > 0 } || _choices is { Count: > 0 } ? Ctl.Select
         : IsBool ? Ctl.Bool : Ctl.Text;
 

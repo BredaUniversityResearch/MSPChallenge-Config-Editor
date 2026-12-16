@@ -92,7 +92,7 @@
 
     private void Recompute()
     {
-        var normal = Column.Rows.Where(r => !ViewTree.IsScribanKey(r.Key)).ToList();
+        var normal = Arrange(Column.Rows.Where(r => !ViewTree.IsScribanKey(r.Key)).ToList());
         Scriban = Column.Rows.Where(r => ViewTree.IsScribanKey(r.Key)).ToList();
         // "only changed": drop what comes unchanged from the generic
         Visible = HideGeneric && ShowLabels ? normal.Where(r => !Unchanged(r)).ToList() : normal;
@@ -113,16 +113,27 @@
 
     private int CountFor(ViewNode row) => Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
 
-    /// <summary>The section title (x-group) when the schema starts a group of fields at this row.</summary>
-    // Group title only on the first row of a run of rows in the same group.
+    private Dictionary<string, string?> _sections = new();
+
+    /// <summary>The section title when this row is the first of its section (x-ui-section).</summary>
     private string? GroupStart(ViewNode row)
     {
-        var g = GroupOf(row);
         var i = Visible.IndexOf(row);
-        return g is not null && (i <= 0 || GroupOf(Visible[i - 1]) != g) ? g : null;
+        var g = _sections.GetValueOrDefault(row.Key);
+        return g is not null && (i <= 0 || _sections.GetValueOrDefault(Visible[i - 1].Key) != g) ? g : null;
     }
 
-    private string? GroupOf(ViewNode row) => Schema.Lookup(PathOf(row))?.Group;
+    /// <summary>Orders the rows by the schema (x-ui-section / x-ui-after) and remembers each row's section.</summary>
+    private List<ViewNode> Arrange(List<ViewNode> rows)
+    {
+        _sections = new();
+        if (rows.Count == 0) return rows;
+        var parent = string.Join('/', PathOf(rows[0]).Split('/').SkipLast(1));
+        var byKey = rows.ToDictionary(r => r.Key);
+        var layout = Schema.Layout(parent, rows.Select(r => r.Key).ToList());
+        foreach (var (k, sec) in layout) _sections[k] = sec;
+        return layout.Where(l => byKey.ContainsKey(l.Key)).Select(l => byKey[l.Key]).ToList();
+    }
 
     private string PathOf(ViewNode row) => Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key;
 

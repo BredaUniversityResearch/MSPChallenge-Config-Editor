@@ -20,7 +20,7 @@ public class FieldSchemaTests
             "meta": {
               "type": "array",
               "items": { "type": "object", "properties": {
-                "layer_active": { "type": "number", "x-widget": "checkbox" },
+                "layer_active": { "type": "number", "x-ui-widget": "checkbox" },
                 "layer_type": { "type": "object", "patternProperties": { "[0-9]+": { "type": "object", "properties": {
                   "lineColor": { "type": "string", "format": "color" } } } } } } }
             },
@@ -113,5 +113,32 @@ public class FieldSchemaTests
         var plain = schema.Lookup("datamodel/plain")!;
         Assert.False(plain.Overridable);
         Assert.False(plain.OverridableForced);
+    }
+
+    private const string LayoutJson = """
+    { "type": "object", "properties": { "o": { "type": "object", "x-ui-sections": ["B", "A"], "properties": {
+        "z": { "x-ui-section": "A" }, "y": { "x-ui-section": "A", "x-ui-after": "z" }, "a": { "x-ui-section": "A" },
+        "x": { "x-ui-after": "y" }, "w": { "x-ui-section": "B" }, "c": { "x-ui-section": "C" }, "free": {}
+    } } } }
+    """;
+
+    [Fact]
+    public void Layout_orders_by_section_then_after_then_alphabet()
+    {
+        var s = FieldSchema.Parse(LayoutJson);
+        var keys = new[] { "z", "y", "a", "x", "w", "c", "free", "extra" };
+        var l = s.Layout("o", keys);
+        // unsectioned first (alphabetical, unknown keys included), then B, A (listed order), then C; "x" follows "y" into A
+        Assert.Equal(new[] { "extra", "free", "w", "a", "z", "y", "x", "c" }, l.Select(x => x.Key));
+        Assert.Equal("A", l.First(x => x.Key == "x").Section);
+        Assert.Null(l.First(x => x.Key == "free").Section);
+    }
+
+    [Fact]
+    public void Layout_keeps_the_place_of_an_absent_anchor_and_the_given_order_without_x_ui_keywords()
+    {
+        var s = FieldSchema.Parse(LayoutJson);
+        Assert.Equal(new[] { "a", "x" }, s.Layout("o", new[] { "x", "a" }).Select(x => x.Key));
+        Assert.Equal(new[] { "kind", "edition_colour" }, s.Layout("datamodel", new[] { "kind", "edition_colour" }).Select(x => x.Key));
     }
 }

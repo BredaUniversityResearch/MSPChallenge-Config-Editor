@@ -1535,122 +1535,161 @@
           "type": "array",
           "items": {
             "type": "object",
+            "x-ui-sections": ["General Settings", "Raster Settings", "Interaction Settings", "Info Settings", "States", "Editing Types"],
             "properties": {
               "layer_name": {
                 "type": "string",
                 "description": "Name of the layer file as uploaded on GeoServer",
-                "x-group": "General Settings"
+                "x-ui-section": "General Settings"
               },
               "layer_geotype": {
                 "type": "string",
                 "description": "The type of geometry the data layer consists of",
-                "enum": ["polygon", "point", "line", "raster"]
+                "enum": ["polygon", "point", "line", "raster"],
+                "x-ui-section": "General Settings",
+                "x-ui-after": "layer_name"
               },
               "layer_entity_value_max": {
                 "type": ["number", "null"],
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "General Settings",
+                "x-ui-after": "layer_geotype"
               },
               "layer_short": {
                 "type": "string",
                 "description": "The name of the layer as shown inside the game",
-                "x-overridable": true
+                "x-overridable": true,
+                "x-ui-section": "General Settings",
+                "x-ui-after": "layer_entity_value_max"
               },
               "layer_category": {
                 "type": "string",
                 "description": "The category this layer is part of",
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "General Settings",
+                "x-ui-after": "layer_short"
               },
               "layer_subcategory": {
                 "type": "string",
                 "description": "The sub-category this layer is part of",
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "General Settings",
+                "x-ui-after": "layer_category"
               },
               "layer_download_from_geoserver": {
                 "type": "number",
                 "enum": [0, 1],
-                "x-widget": "checkbox"
+                "x-ui-widget": "checkbox",
+                "x-ui-section": "General Settings",
+                "x-ui-after": "layer_subcategory"
               },
               "layer_width": {
                 "type": "integer",
-                "x-group": "Raster Settings",
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "Raster Settings"
               },
               "layer_height": {
                 "type": "integer",
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "Raster Settings",
+                "x-ui-after": "layer_width"
               },
               "layer_raster_material": {
                 "type": "string",
                 "description": "The material used to render this raster",
                 "enum": ["RasterMELNew", "RasterMELCustomizable", "RasterPosNegative"],
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "Raster Settings",
+                "x-ui-after": "layer_height"
               },
               "layer_raster_filter_mode": {
                 "type": "number",
                 "enum": [0, 1, 2],
-                "x-enum-labels": ["Point", "Bilinear", "Trilinear"]
+                "x-enum-labels": ["Point", "Bilinear", "Trilinear"],
+                "x-ui-section": "Raster Settings",
+                "x-ui-after": "layer_raster_material"
               },
               "layer_raster_color_interpolation": {
                 "type": "number",
                 "enum": [0, 1],
-                "x-enum-labels": ["Linear", "Point"]
+                "x-enum-labels": ["Linear", "Point"],
+                "x-ui-section": "Raster Settings",
+                "x-ui-after": "layer_raster_filter_mode"
               },
               "layer_raster_pattern": {
                 "type": "string",
                 "description": "The pattern used to render this raster",
-                "enum": ["Default", "MEL_pattern", "MEL_pattern_dense", "MEL_patten_dense2"]
+                "enum": ["Default", "MEL_pattern", "MEL_pattern_dense", "MEL_patten_dense2"],
+                "x-ui-section": "Raster Settings",
+                "x-ui-after": "layer_raster_color_interpolation"
               },
               "layer_raster_minimum_value_cutoff": {
-                "type": "number"
+                "type": "number",
+                "x-ui-section": "Raster Settings",
+                "x-ui-after": "layer_raster_pattern"
               },
               "layer_active": {
                 "type": "number",
-                "x-group": "Interaction Settings",
                 "enum": [0, 1],
-                "x-widget": "checkbox",
-                "x-overridable-forced": true
+                "x-ui-widget": "checkbox",
+                "x-overridable-forced": true,
+                "x-ui-section": "Interaction Settings"
               },
               "layer_selectable": {
                 "type": "number",
                 "enum": [0, 1],
-                "x-widget": "checkbox",
-                "x-overridable-forced": true
+                "x-ui-widget": "checkbox",
+                "x-overridable-forced": true,
+                "x-ui-section": "Interaction Settings",
+                "x-ui-after": "layer_active"
               },
               "layer_editable": {
                 "type": "number",
                 "enum": [0, 1],
-                "x-widget": "checkbox",
-                "x-overridable": true
+                "x-ui-widget": "checkbox",
+                "x-overridable": true,
+                "x-ui-section": "Interaction Settings",
+                "x-ui-after": "layer_selectable"
               },
               "layer_toggleable": {
                 "type": "number",
                 "enum": [0, 1],
-                "x-widget": "checkbox",
-                "x-overridable-forced": true
+                "x-ui-widget": "checkbox",
+                "x-overridable-forced": true,
+                "x-ui-section": "Interaction Settings",
+                "x-ui-after": "layer_editable"
               },
               "layer_active_on_start": {
                 "type": "number",
                 "enum": [0, 1],
-                "x-widget": "checkbox",
-                "x-overridable-forced": true
+                "x-ui-widget": "checkbox",
+                "x-overridable-forced": true,
+                "x-ui-section": "Interaction Settings",
+                "x-ui-after": "layer_toggleable"
               },
               "layer_green": {
                 "type": "number",
                 "enum": [0, 1],
-                "x-widget": "checkbox",
-                "x-overridable-forced": true
+                "x-ui-widget": "checkbox",
+                "x-overridable-forced": true,
+                "x-ui-section": "Interaction Settings",
+                "x-ui-after": "layer_active_on_start"
               },
               "layer_tooltip": {
                 "type": ["string", "null"],
-                "x-group": "Info Settings",
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "Info Settings"
               },
               "layer_information": {
-                "type": ["string", "null"]
+                "type": ["string", "null"],
+                "x-ui-section": "Info Settings",
+                "x-ui-after": "layer_tooltip"
               },
               "layer_media": {
                 "type": ["string", "null"],
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "Info Settings",
+                "x-ui-after": "layer_information"
               },
               "layer_text_info": {
                 "type": ["object", "null"],
@@ -1703,7 +1742,9 @@
                   "y",
                   "z"
                 ],
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "Info Settings",
+                "x-ui-after": "layer_media"
               },
               "layer_states": {
                 "type": ["array", "null"],
@@ -1723,33 +1764,40 @@
                     "time"
                   ]
                 },
-                "x-group": "States",
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "States"
               },
               "layer_editing_type": {
                 "type": "string",
-                "x-group": "Editing Types",
                 "enum": ["", "cable", "transformer", "socket", "sourcepoint", "sourcepolygon", "sourcepolygonpoint", "multitype", "protection", "multitypesourcepolygon"],
                 "x-enum-labels": ["none", "cable", "transformer", "socket", "sourcepoint", "sourcepolygon", "sourcepolygonpoint", "multitype", "protection", "multitypesourcepolygon"],
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "Editing Types"
               },
               "layer_special_entity_type": {
                 "type": "string",
-                "enum": ["Default", "ShippingLine"]
+                "enum": ["Default", "ShippingLine"],
+                "x-ui-section": "Editing Types",
+                "x-ui-after": "layer_editing_type"
               },
               "layer_depth": {
                 "type": "integer",
                 "description": "Layering position, the higher the number the further on top the layer is placed (2 = in front of 1)",
-                "x-overridable": true
+                "x-overridable": true,
+                "x-ui-section": "Editing Types",
+                "x-ui-after": "layer_special_entity_type"
               },
               "layer_property_as_type": {
-                "description": "Which layer geometry property should be considered the type (see also 'Geometry property value')"
+                "description": "Which layer geometry property should be considered the type (see also 'Geometry property value')",
+                "x-ui-section": "Editing Types",
+                "x-ui-after": "layer_depth"
               },
               "layer_type": {
                 "type": "object",
                 "patternProperties": {
                   "[0-9]+": {
                     "type": "object",
+                    "x-ui-sections": ["Polygon Visuals", "Inner Glow", "Line Visuals", "Point Visuals", "Additional Information", "EwE information"],
                     "properties": {
                       "displayName": {
                         "type": ["string", "null"]
@@ -1766,93 +1814,128 @@
                       },
                       "displayPolygon": {
                         "type": "number",
-                        "x-group": "Polygon Visuals",
                         "enum": [0, 1],
-                        "x-widget": "checkbox"
+                        "x-ui-widget": "checkbox",
+                        "x-ui-section": "Polygon Visuals"
                       },
                       "polygonColor": {
                         "type": "string",
                         "x-format": "color",
-                        "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+                        "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                        "x-ui-section": "Polygon Visuals",
+                        "x-ui-after": "displayPolygon"
                       },
                       "polygonPatternName": {
-                        "type": ["string", "null"]
+                        "type": ["string", "null"],
+                        "x-ui-section": "Polygon Visuals",
+                        "x-ui-after": "polygonColor"
                       },
                       "innerGlowEnabled": {
                         "type": "number",
-                        "x-group": "Inner Glow",
                         "enum": [0, 1],
-                        "x-widget": "checkbox"
+                        "x-ui-widget": "checkbox",
+                        "x-ui-section": "Inner Glow"
                       },
                       "innerGlowRadius": {
-                        "type": "integer"
+                        "type": "integer",
+                        "x-ui-section": "Inner Glow",
+                        "x-ui-after": "innerGlowEnabled"
                       },
                       "innerGlowIterations": {
-                        "type": "integer"
+                        "type": "integer",
+                        "x-ui-section": "Inner Glow",
+                        "x-ui-after": "innerGlowRadius"
                       },
                       "innerGlowMultiplier": {
-                        "type": "number"
+                        "type": "number",
+                        "x-ui-section": "Inner Glow",
+                        "x-ui-after": "innerGlowIterations"
                       },
                       "innerGlowPixelSize": {
-                        "type": "number"
+                        "type": "number",
+                        "x-ui-section": "Inner Glow",
+                        "x-ui-after": "innerGlowMultiplier"
                       },
                       "displayLines": {
                         "type": "number",
-                        "x-group": "Line Visuals",
                         "enum": [0, 1],
-                        "x-widget": "checkbox"
+                        "x-ui-widget": "checkbox",
+                        "x-ui-section": "Line Visuals"
                       },
                       "lineColor": {
                         "type": "string",
                         "x-format": "color",
-                        "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+                        "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                        "x-ui-section": "Line Visuals",
+                        "x-ui-after": "displayLines"
                       },
                       "lineWidth": {
-                        "type": "number"
+                        "type": "number",
+                        "x-ui-section": "Line Visuals",
+                        "x-ui-after": "lineColor"
                       },
-                      "lineIcon": {},
+                      "lineIcon": {
+                        "x-ui-section": "Line Visuals",
+                        "x-ui-after": "lineWidth"
+                      },
                       "linePatternType": {
                         "type": "string",
-                        "enum": ["Solid", "ShortDash", "LongDash"]
+                        "enum": ["Solid", "ShortDash", "LongDash"],
+                        "x-ui-section": "Line Visuals",
+                        "x-ui-after": "lineIcon"
                       },
                       "displayPoints": {
                         "type": "number",
-                        "x-group": "Point Visuals",
                         "enum": [0, 1],
-                        "x-widget": "checkbox"
+                        "x-ui-widget": "checkbox",
+                        "x-ui-section": "Point Visuals"
                       },
                       "pointColor": {
                         "type": "string",
                         "x-format": "color",
-                        "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+                        "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                        "x-ui-section": "Point Visuals",
+                        "x-ui-after": "displayPoints"
                       },
                       "pointSize": {
-                        "type": "number"
+                        "type": "number",
+                        "x-ui-section": "Point Visuals",
+                        "x-ui-after": "pointColor"
                       },
                       "pointSpriteName": {
                         "type": "string",
-                        "enum": ["None", "Anchor", "Angling", "Aquaculturealgea", "Aquaculturefish", "Aquacultureshellfish", "Bathing", "City", "Directionality", "Dot", "Dredging", "Info", "Lighthouse", "Lightning", "Oilbarrel", "Oilrig", "Oilrigclosed", "Port2", "Ship", "Socket", "Surfing", "Transformer", "Walking", "Wreck", "Borehole", "Desalinationplant", "Dischargepoint", "Factory", "Radiation", "Treatmentplant"]
+                        "enum": ["None", "Anchor", "Angling", "Aquaculturealgea", "Aquaculturefish", "Aquacultureshellfish", "Bathing", "City", "Directionality", "Dot", "Dredging", "Info", "Lighthouse", "Lightning", "Oilbarrel", "Oilrig", "Oilrigclosed", "Port2", "Ship", "Socket", "Surfing", "Transformer", "Walking", "Wreck", "Borehole", "Desalinationplant", "Dischargepoint", "Factory", "Radiation", "Treatmentplant"],
+                        "x-ui-section": "Point Visuals",
+                        "x-ui-after": "pointSize"
                       },
                       "description": {
                         "type": ["string", "null"],
-                        "x-group": "Additional Information"
+                        "x-ui-section": "Additional Information"
                       },
                       "capacity": {
-                        "type": "integer"
+                        "type": "integer",
+                        "x-ui-section": "Additional Information",
+                        "x-ui-after": "description"
                       },
                       "investmentCost": {
-                        "type": "number"
+                        "type": "number",
+                        "x-ui-section": "Additional Information",
+                        "x-ui-after": "capacity"
                       },
                       "availability": {
-                        "type": "integer"
+                        "type": "integer",
+                        "x-ui-section": "Additional Information",
+                        "x-ui-after": "investmentCost"
                       },
                       "media": {
-                        "type": ["string", "null"]
+                        "type": ["string", "null"],
+                        "x-ui-section": "Additional Information",
+                        "x-ui-after": "availability"
                       },
                       "countryCode": {
                         "type": ["string", "null"],
                         "description": "The country string representation in the EwE model",
-                        "x-group": "EwE information"
+                        "x-ui-section": "EwE information"
                       }
                     },
                     "required": [
@@ -1883,7 +1966,9 @@
                     ]
                   }
                 },
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "Editing Types",
+                "x-ui-after": "layer_property_as_type"
               },
               "layer_info_properties": {
                 "type": ["array", "null"],
@@ -1896,12 +1981,12 @@
                     "enabled": {
                       "type": "number",
                       "enum": [0, 1],
-                      "x-widget": "checkbox"
+                      "x-ui-widget": "checkbox"
                     },
                     "editable": {
                       "type": "number",
                       "enum": [0, 1],
-                      "x-widget": "checkbox"
+                      "x-ui-widget": "checkbox"
                     },
                     "display_name": {
                       "type": ["string", "null"]
@@ -1950,7 +2035,9 @@
                     "content_validation"
                   ]
                 },
-                "x-overridable": true
+                "x-overridable": true,
+                "x-ui-section": "Editing Types",
+                "x-ui-after": "layer_type"
               },
               "layer_tags": {
                 "type": "array",
@@ -1958,7 +2045,9 @@
                   "type": "string",
                   "x-options-file": "layer_tags.txt"
                 },
-                "x-overridable-forced": true
+                "x-overridable-forced": true,
+                "x-ui-section": "Editing Types",
+                "x-ui-after": "layer_info_properties"
               }
             },
             "required": [
