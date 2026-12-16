@@ -141,4 +141,12 @@ public class FieldSchemaTests
         Assert.Equal(new[] { "a", "x" }, s.Layout("o", new[] { "x", "a" }).Select(x => x.Key));
         Assert.Equal(new[] { "kind", "edition_colour" }, s.Layout("datamodel", new[] { "kind", "edition_colour" }).Select(x => x.Key));
     }
+
+    [Fact]
+    public void The_ui_label_is_read()
+    {
+        var s = FieldSchema.Parse("""{ "properties": { "a": { "type": "string", "x-ui-label": "Nice name" }, "b": { "type": "string" } } }""");
+        Assert.Equal("Nice name", s.Lookup("a")!.UiLabel);
+        Assert.Null(s.Lookup("b")!.UiLabel);
+    }
 }

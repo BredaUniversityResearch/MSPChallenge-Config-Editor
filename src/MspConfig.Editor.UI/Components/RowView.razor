@@ -2,6 +2,7 @@
 @inject IJSRuntime Js
 @inject SchemaService Schema
 @using System.Text.RegularExpressions
+@if (_field?.UiLabel is { } uiLabel) { <div class="ui-label">@uiLabel</div> }
 <div class="row @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
     <span class="cap">@ViewTree.Caption(Row)</span>
     @if (OverrideCount > 0)

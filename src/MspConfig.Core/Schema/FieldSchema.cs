@@ -15,7 +15,7 @@ namespace MspConfig.Core.Schema;
 public sealed record FieldInfo(
     IReadOnlyList<string> Types, IReadOnlyList<JNode>? Enum, string? Format, string? Pattern,
     double? Minimum, double? Maximum, string? Widget, string? Description,
-    IReadOnlyList<string>? EnumLabels = null, string? Reference = null, string? OptionsFile = null,
+    IReadOnlyList<string>? EnumLabels = null, string? Reference = null, string? OptionsFile = null, string? UiLabel = null,
     bool Overridable = false, bool OverridableForced = false)
 {
     public bool IsInteger => Types.Contains("integer");
@@ -161,7 +161,7 @@ public sealed class FieldSchema
             types, values, n.GetString("x-format") ?? n.GetString("format"), n.GetString("pattern"),
             min, max, n.GetString("x-ui-widget"), n.GetString("description") ?? n.GetString("title"),
             n.GetArray("x-enum-labels")?.Items.OfType<JString>().Select(x => x.Value).ToList(),
-            n.GetString("x-reference"), n.GetString("x-options-file") ?? ItemsString(n, "x-options-file")); 
+            n.GetString("x-reference"), n.GetString("x-options-file") ?? ItemsString(n, "x-options-file"), n.GetString("x-ui-label")); 
     }
 
     private JObject? ItemsOf(JObject n) => Resolve(n.Get("items") as JObject);

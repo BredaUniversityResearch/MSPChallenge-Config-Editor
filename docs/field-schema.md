@@ -35,3 +35,4 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
 - `x-ui-sections` (on the object): section order; unlisted sections follow alphabetically, unsectioned fields come first.
 - Objects without any `x-ui-*` keyword keep their document order.
 - `type: integer`: text input rejects non-integers.
+- `x-ui-label`: the label the old Unity editor showed; shown in a small font above the row, the field name stays.
