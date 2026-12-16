@@ -229,6 +229,9 @@ public sealed partial class EditSession
         _original = (JObject)Document.DeepClone(); // later changes are counted from what is on disk now
     }
 
+    /// <summary>Builds the view again from the document (after a save changed the metadata).</summary>
+    internal void Refresh() => Remerge();
+
     private void Remerge() => Opened = IsGeneric
         ? ConfigOpener.RebuildPlain(Entry, Document)
         : ConfigOpener.Rebuild(Entry, Document, Pool, Opened.Chain);

@@ -129,6 +129,19 @@ public class EditTests
 public class SaveTests
 {
     [Fact]
+    public async Task The_view_shows_the_metadata_that_the_save_stamped()
+    {
+        var (set, s) = await EditTests.Open();
+        s.Set("datamodel/meta/0/layer_geotype", new JString("raster"));
+        var old = ConfigSaver.EditorVersion;
+        ConfigSaver.EditorVersion = "6.0.5";
+        try { Assert.True((await ConfigSaver.SaveAsync(s, set, now: new DateTime(2026, 12, 11))).Ok); }
+        finally { ConfigSaver.EditorVersion = old; }
+        Assert.Equal("6.0.5", ((JString)s.Find("metadata/editor_version")!.Value!).Value);
+        Assert.Equal("11/12/2026", ((JString)s.Find("metadata/date_modified")!.Value!).Value);
+    }
+
+    [Fact]
     public async Task Save_writes_the_file_removes_equal_overrides_and_stamps_the_metadata()
     {
         var (set, s) = await EditTests.Open();

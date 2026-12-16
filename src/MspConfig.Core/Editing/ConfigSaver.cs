@@ -112,6 +112,7 @@ public static class ConfigSaver
         s.Entry.LastModified = written.LastModified;
         s.Entry.Size = bytes.Length;
         s.MarkSaved();
+        s.Refresh(); // the metadata was stamped on the document: the view shows it too
         if (s.IsGeneric)
             return new SaveResult(SaveStatus.Saved, impact is { Regions.Count: > 0 } i ? $"Saved. {i.Affected} of {i.Regions.Count} region(s) change." : "Saved.", removed, Array.Empty<Issue>());
         return new SaveResult(SaveStatus.Saved, removed.Count == 0 ? "Saved." : $"Saved. {removed.Count} value(s) now equal to the generic were removed from the file.", removed, Array.Empty<Issue>());
