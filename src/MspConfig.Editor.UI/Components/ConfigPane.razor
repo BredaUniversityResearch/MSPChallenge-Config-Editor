@@ -8,7 +8,7 @@
     var file = Service.SelectedFile;
     var cur = Service.Current;
     var isGeneric = Service.Edit is { IsGeneric: true } && Service.CanEdit;
-    var tab = _tab == "impact" && !isGeneric ? "columns" : _tab;
+    var overlay = _overlay == "impact" && !isGeneric ? null : _overlay;
 }
 <div class="pane" @ref="_pane">
     @if (file != null)
@@ -16,7 +16,7 @@
         <div class="pane-head">
             <strong>@file.Name</strong> <FileBadges File="file" Duplicate="ws.Set.IsDuplicate(file)" />
             @if (cur is { ShowLabels: true } && cur.Chain.Count > 0) { <span class="muted">generic: @string.Join(" → ", cur.Chain)</span> }
-            @if (cur is { ShowLabels: true } && tab == "columns")
+            @if (cur is { ShowLabels: true })
             {
                 <label class="switch" title="When the columns do not fit, fold the first ones into narrow strips (hover or click a strip to open it)"><input type="checkbox" @bind="_fold" /> fold columns</label>
                 <label class="switch" title="Show only the values that the region sets itself"><input type="checkbox" @bind="_hideGeneric" /> hide generic values</label>
@@ -35,7 +35,7 @@
                     <button class="btn primary" disabled="@(!Service.Dirty || Service.SaveBusy)" @onclick="Save">@(Service.SaveBusy ? "Saving…" : "Save")</button>
                     @if (Service.Dirty && isGeneric)
                     {
-                        <a class="chip @ImpactCss click" title="@ChangesTip" @onclick='() => _tab = "impact"'>@ImpactText</a>
+                        <a class="chip @ImpactCss click" title="@ChangesTip" @onclick='() => _overlay = "impact"'>@ImpactText</a>
                     }
                     else if (Service.Dirty) { <span class="chip c-over" title="@ChangesTip">unsaved</span> }
                     else if (Service.LastSave is { Ok: true } ok) { <span class="ok-text" title="@SavedTip(ok)">@ok.Message</span> }
@@ -43,17 +43,15 @@
             }
             @if (Service.OverridesStatus != null) { <span class="muted">@Service.OverridesStatus</span> }
             <span class="tabs">
-                <button class="tab @(tab == "overview" ? "on" : "")" @onclick='() => _tab = "overview"'>Overview</button>
                 @if (cur != null || Service.Opening)
                 {
-                    <button class="tab @(tab == "columns" ? "on" : "")" @onclick='() => _tab = "columns"'>Columns</button>
                     @if (isGeneric)
                     {
-                        <button class="tab @(tab == "impact" ? "on" : "")" @onclick='() => _tab = "impact"'>
+                        <button class="tab @(overlay == "impact" ? "on" : "")" title="What the unsaved changes do to the regions" @onclick='() => Toggle("impact")'>
                             Impact @if (Service.Dirty && Service.Impact is { Affected: > 0 } imp) { <span class="count @(imp.Blocks ? "err" : "")">@imp.Affected</span> }
                         </button>
                     }
-                    <button class="tab @(tab == "issues" ? "on" : "")" @onclick='() => _tab = "issues"'>
+                    <button class="tab @(overlay == "issues" ? "on" : "")" @onclick='() => Toggle("issues")'>
                         Issues @if (cur != null && cur.Issues.Count > 0) { <span class="count @(cur.Count(IssueSeverity.Error) > 0 ? "err" : "")">@cur.Issues.Count</span> }
                     </button>
                 }
@@ -91,11 +89,12 @@
     {
         <p class="muted">Opening…</p>
     }
-    else if (tab == "overview" || cur == null)
+    else if (cur == null)
     {
+        @* a file that cannot be opened as a config: what is known about it *@
         <FileDetails Workspace="ws" File="file" />
     }
-    else if (tab == "columns" && Service.Columns is { } cols)
+    else if (Service.Columns is { } cols)
     {
         @if (cols.Columns.Count == 0) { <p class="muted">Nothing to show; see Issues.</p> }
         <div class="columns">
@@ -111,18 +110,27 @@
         </div>
         <PathBar />
     }
-    else if (tab == "impact")
+    @if (overlay != null && cur != null)
     {
-        <ImpactView />
-    }
-    else if (tab == "issues")
-    {
-        <IssuesView Config="cur" OnOpen="OpenIssue" />
+        <div class="overlay-back" @onclick="CloseOverlay"></div>
+        <div class="overlay" role="dialog">
+            <div class="overlay-head">
+                <strong>@(overlay == "impact" ? "Impact on the regions" : "Issues")</strong>
+                <button class="btn" title="Close" @onclick="CloseOverlay">&times;</button>
+            </div>
+            <div class="overlay-body">
+                @if (overlay == "impact") { <ImpactView /> }
+                else { <IssuesView Config="cur" OnOpen="OpenIssue" /> }
+            </div>
+        </div>
     }
 </div>
 
 @code {
-    private string _tab = "columns";
+    private string? _overlay; // "issues" or "impact": shown over the columns
+
+    private void Toggle(string name) => _overlay = _overlay == name ? null : name;
+    private void CloseOverlay() => _overlay = null;
     private bool _hideGeneric;
     private bool _fold = true;
     private int? _pinned;
@@ -201,7 +209,7 @@
     {
         var ws = Service.SelectedWorkspace;
         if (value.ViewPath == null || ws?.Set.Find(value.RegionPath) is not { } entry) return;
-        _tab = "columns";
+        _overlay = null;
         Service.SelectAt(ws, entry, value.ViewPath);
     }
 
@@ -274,7 +282,7 @@
     {
         if (Service.Columns == null) return;
         Service.Columns.OpenPath(issue.Path);
-        _tab = "columns";
+        _overlay = null;
         Service.NotifyChanged();
     }
 

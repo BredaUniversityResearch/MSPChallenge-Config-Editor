@@ -161,3 +161,10 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .row.drop-top { box-shadow: inset 0 2px 0 #1a4fa0; }
 .row.drop-bottom { box-shadow: inset 0 -2px 0 #1a4fa0; }
 .ve-copy { margin-left: auto; border: 0; background: none; cursor: pointer; font-size: 13px; color: #4a5568; padding: 0 4px; }
+
+/* Issues and Impact over the columns */
+.overlay-back { position: fixed; inset: 0; z-index: 80; background: rgba(20, 28, 40, .35); }
+.overlay { position: fixed; z-index: 81; inset: 8% 10%; display: flex; flex-direction: column; background: #fff; border: 1px solid #c3cad4; border-radius: 6px; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
+.overlay-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #d5dae1; }
+.overlay-body { flex: 1; overflow: auto; padding: 8px 12px; }
+.tab { border-bottom: 1px solid #d5dae1; border-radius: 4px; }
