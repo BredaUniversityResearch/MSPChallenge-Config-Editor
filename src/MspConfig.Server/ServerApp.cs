@@ -34,6 +34,18 @@ public static class ServerApp
             return Results.Text(doc.Json, "application/json");
         });
 
+        // line-delimited option lists (x-options-file) from MSP_DATA_DIR; read only, non-empty, distinct, sorted
+        api.MapGet("/options/{name}", (string name) =>
+        {
+            var dir = Environment.GetEnvironmentVariable("MSP_DATA_DIR") ?? "/app/data";
+            if (name.Length == 0 || name != Path.GetFileName(name) || name.StartsWith('.')) return Results.NotFound();
+            var file = Path.Combine(dir, name);
+            if (!File.Exists(file)) return Results.NotFound();
+            var lines = File.ReadAllLines(file).Select(l => l.Trim()).Where(l => l.Length > 0)
+                .Distinct(StringComparer.Ordinal).OrderBy(l => l, StringComparer.OrdinalIgnoreCase).ToList();
+            return Results.Json(lines);
+        });
+
         var root = api.MapGroup("/roots/{id}");
         root.MapGet("/files", async (string id, RootRegistry r, CancellationToken ct) =>
             r.Open(id) is { } o ? Results.Json(await o.Store.ListAsync(ct), ApiJson.Options) : Results.NotFound());
