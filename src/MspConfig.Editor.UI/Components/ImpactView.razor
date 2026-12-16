@@ -1,0 +1,51 @@
+@inject WorkspaceService Service
+
+@* What the unsaved changes of a generic do to the regions of the folder (a dry run: merge with the old and the new generic). *@
+@if (Service.Edit is not { IsGeneric: true } edit)
+{
+    <p class="muted">Only a generic has an impact on regions.</p>
+}
+else if (!Service.Dirty)
+{
+    <p class="muted">No unsaved changes, so nothing to compare.</p>
+}
+else
+{
+    <div class="impact">
+        <div class="impact-head">
+            @if (Service.ImpactPending || Service.ImpactBusy)
+            {
+                <span class="muted">Checking the regions@(Service.ImpactProgress is { } prog ? $" ({prog.Done}/{prog.Total})" : "")…</span>
+            }
+            else if (Service.ImpactError != null) { <span class="err-text">The check failed: @Service.ImpactError</span> }
+            else if (Service.Impact is { } im)
+            {
+                @if (im.Regions.Count == 0) { <span class="muted">No region of this folder uses this generic.</span> }
+                else { <span>@im.Affected of @im.Regions.Count region(s) change.</span> }
+            }
+            <button class="btn" disabled="@(Service.ImpactBusy)" @onclick="Service.RecheckImpact">Check again</button>
+        </div>
+        @if (Service.Impact is { } report && !Service.ImpactPending)
+        {
+            <ul class="save-list">
+                @foreach (var ri in report.Regions.Where(x => x.Differs || x.Note != null))
+                {
+                    <li class="@(ri.Error != null ? "err-text" : "")">
+                        <strong>@ri.Region.Name</strong>
+                        @if (ri.Error != null) { <span>: cannot be merged: @ri.Error</span> }
+                        else
+                        {
+                            @if (ri.Changed > 0) { <span>: @ri.Changed value(s) change</span> }
+                            @if (ri.NewIssues.Count > 0) { <span> (@ri.NewIssues.Count new merge warning(s): @string.Join("; ", ri.NewIssues.Take(3)))</span> }
+                            @if (ri.Note != null) { <span class="muted"> @ri.Note</span> }
+                            @if (ri.Paths.Count > 0) { <div class="quiet">@string.Join(", ", ri.Paths)@(ri.Changed > ri.Paths.Count ? ", …" : "")</div> }
+                        }
+                    </li>
+                }
+            </ul>
+            @if (report.ChildGenerics > 0) { <div class="muted">@report.ChildGenerics generic(s) below this one are not compared.</div> }
+            <div class="muted">Regions outside the open folder are not checked.</div>
+            @if (report.Blocks) { <p class="err-text">A region that cannot be merged blocks the save.</p> }
+        }
+    </div>
+}

@@ -1,89 +1,21 @@
 @inject WorkspaceService Service
 
-<div class="save-panel">
-    @if (Service.LastSave is { } r)
-    {
-        <div class="@(r.Ok ? "ok-text" : "err-text")">@if (!r.Ok) { <strong>@r.Status</strong> } @r.Message</div>
-        @if (r.Status == SaveStatus.Blocked)
+@* Only a save that did not succeed needs an answer: the others are told by the Save button and the "unsaved" chip. *@
+@if (Service.LastSave is { Ok: false } r)
+{
+    <div class="save-panel">
+        <div class="err-text"><strong>@r.Status</strong> @r.Message</div>
+        @if (r.Status == SaveStatus.Blocked && r.Blocking.Count > 0)
         {
             <ul>@foreach (var i in r.Blocking) { <li>@i.Path: @i.Message</li> }</ul>
-            <p class="muted">Fix these in the Issues tab first.</p>
-        }
-        @if (r.RemovedPaths.Count > 0)
-        {
-            <div>Removed (equal to the generic):</div>
-            <ul>@foreach (var p in r.RemovedPaths) { <li>@p</li> }</ul>
+            <p class="muted">Fix these first (the Issues tab lists the ones of this file).</p>
         }
         <div class="btn-row">
             @if (r.Status == SaveStatus.Conflict)
             {
                 <button class="btn" @onclick="() => Service.SaveAsync(true)">Overwrite</button>
             }
-            <button class="btn" @onclick="OnClose">Close</button>
+            <button class="btn" @onclick="Service.ClearSave">Close</button>
         </div>
-    }
-    else
-    {
-        var changed = Service.Edit!.ChangedPaths();
-        var removed = ConfigSaver.PrunePlan(Service.Edit!);
-        <div><strong>Changes to save (@changed.Count)</strong></div>
-        <ul class="save-list">@foreach (var p in changed) { <li>@p</li> }</ul>
-        @if (removed.Count > 0)
-        {
-            <div>These region values equal the generic and are removed on save:</div>
-            <ul class="save-list">@foreach (var p in removed) { <li>@string.Join("/", p)</li> }</ul>
-        }
-        @if (Service.Edit!.IsGeneric)
-        {
-            <div><strong>Impact on the regions</strong></div>
-            @if (Service.ImpactBusy)
-            {
-                <div class="muted">Checking the regions@(Service.ImpactProgress is { } prog ? $" ({prog.Done}/{prog.Total})" : "")…</div>
-            }
-            else if (Service.ImpactError != null)
-            {
-                <div class="err-text">The check failed: @Service.ImpactError</div>
-            }
-            else if (Service.Impact is { } im)
-            {
-                @if (im.Regions.Count == 0) { <div class="muted">No region of this folder uses this generic.</div> }
-                else
-                {
-                    <div>@im.Affected of @im.Regions.Count region(s) change.</div>
-                    <ul class="save-list">
-                        @foreach (var ri in im.Regions.Where(x => x.Differs || x.Note != null))
-                        {
-                            <li class="@(ri.Error != null ? "err-text" : "")">
-                                <strong>@ri.Region.Name</strong>
-                                @if (ri.Error != null) { <span>: cannot be merged: @ri.Error</span> }
-                                else
-                                {
-                                    @if (ri.Changed > 0) { <span>: @ri.Changed value(s) change</span> }
-                                    @if (ri.NewIssues.Count > 0) { <span> (@ri.NewIssues.Count new merge warning(s): @string.Join("; ", ri.NewIssues.Take(3)))</span> }
-                                    @if (ri.Note != null) { <span class="muted"> @ri.Note</span> }
-                                    @if (ri.Paths.Count > 0) { <div class="quiet">@string.Join(", ", ri.Paths)@(ri.Changed > ri.Paths.Count ? ", …" : "")</div> }
-                                }
-                            </li>
-                        }
-                    </ul>
-                }
-                @if (im.ChildGenerics > 0) { <div class="muted">@im.ChildGenerics generic(s) below this one are not compared.</div> }
-                <div class="muted">Regions outside the open folder are not checked.</div>
-                @if (im.Blocks) { <p class="err-text">A region that cannot be merged blocks the save.</p> }
-            }
-        }
-        <div class="btn-row">
-            <button class="btn primary" disabled="@(Service.SaveBusy || GenericNotReady)" @onclick="() => Service.SaveAsync(false)">@(Service.SaveBusy ? "Saving…" : "Save")</button>
-            <button class="btn" @onclick="OnClose">Cancel</button>
-        </div>
-    }
-</div>
-
-@code {
-    [Parameter] public EventCallback OnClose { get; set; }
-
-    // a generic is saved after its impact is known, and not when a region cannot be merged
-    private bool GenericNotReady => Service.Edit!.IsGeneric && (Service.ImpactBusy || Service.Impact == null || Service.Impact.Blocks);
-
-    protected override void OnParametersSet() => Service.EnsureImpact();
+    </div>
 }

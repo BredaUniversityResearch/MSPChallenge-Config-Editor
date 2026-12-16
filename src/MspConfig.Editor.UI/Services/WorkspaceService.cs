@@ -60,6 +60,9 @@ public sealed class WorkspaceService
     public bool ImpactBusy { get; private set; }
     public (int Done, int Total)? ImpactProgress { get; private set; }
     public string? ImpactError { get; private set; }
+    /// <summary>An edit was made and the check starts after a short quiet time.</summary>
+    public bool ImpactPending { get; private set; }
+    private CancellationTokenSource? _impactDelay;
     private int _impactVersion;
 
     // ---- saving one region value from the generic's "Region values" column ----
@@ -152,14 +155,43 @@ public sealed class WorkspaceService
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { error = ex.Message; }
         ImpactBusy = false;
-        if (version != _impactVersion) { Changed?.Invoke(); EnsureImpact(); return; } // edited meanwhile: again
+        if (version != _impactVersion) { Changed?.Invoke(); return; } // edited meanwhile: the edit scheduled a new check
         Impact = report;
         ImpactError = error;
         Changed?.Invoke();
     }
 
+    /// <summary>Checks the regions again after the user has stopped editing a generic for a moment.</summary>
+    private void ScheduleImpact()
+    {
+        if (Edit is not { IsGeneric: true, Dirty: true }) return;
+        var cts = _impactDelay = new CancellationTokenSource();
+        ImpactPending = true;
+        _ = DelayedImpactAsync(cts.Token);
+    }
+
+    private async Task DelayedImpactAsync(CancellationToken ct)
+    {
+        try { await Task.Delay(1500, ct); }
+        catch (TaskCanceledException) { return; }
+        ImpactPending = false;
+        EnsureImpact();
+        Changed?.Invoke();
+    }
+
+    /// <summary>The "check again" button of the impact tab.</summary>
+    public void RecheckImpact()
+    {
+        ResetImpact();
+        ScheduleImpact();
+        Changed?.Invoke();
+    }
+
     private void ResetImpact()
     {
+        _impactDelay?.Cancel();
+        _impactDelay = null;
+        ImpactPending = false;
         _impactVersion++;
         Impact = null;
         ImpactError = null;
@@ -387,6 +419,7 @@ public sealed class WorkspaceService
     private void Rebind()
     {
         ResetImpact();
+        ScheduleImpact();
         if (Edit != null) Columns?.Rebind(Edit.Opened);
         Changed?.Invoke();
     }
