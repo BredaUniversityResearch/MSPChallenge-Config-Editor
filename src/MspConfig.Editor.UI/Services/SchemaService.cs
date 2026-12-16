@@ -33,6 +33,10 @@ public sealed class SchemaService
 
     public FieldInfo? Lookup(string? path) => path == null ? null : Current?.Lookup(path);
 
+    /// <summary>Display order and sections of the keys of the object at the path; the given order without a schema.</summary>
+    public IReadOnlyList<(string Key, string? Section)> Layout(string parentPath, IReadOnlyList<string> keys) =>
+        Current?.Layout(parentPath, keys) ?? keys.Select(k => (k, (string?)null)).ToList();
+
     /// <summary>Loads the schema; a change shows after "refresh list" or a reload. Failure only means no field hints.</summary>
     public async Task LoadAsync(HttpClient http)
     {
