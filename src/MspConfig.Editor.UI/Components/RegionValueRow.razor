@@ -18,10 +18,8 @@
     {
         @if (Control == Ctl.Select)
         {
-            <select class="inline-edit" title="@_field?.Description" disabled="@(Service.RegionBusy)" @onchange="OnPick">
-                @if (Value.Kind == RegionValueKind.Null) { <option value="" selected></option> }
-                @foreach (var o in Options) { <option value="@o" selected="@(o == Shown && Value.Kind != RegionValueKind.Null)">@Label(o)</option> }
-            </select>
+            <Combo Class="inline-edit" Title="@_field?.Description" Disabled="@(Service.RegionBusy)" Items="ComboItems"
+                   Value="@(Value.Kind == RegionValueKind.Null ? null : Shown)" OnPick="PickText" />
         }
         else if (Control == Ctl.Flag)
         {
@@ -33,8 +31,10 @@
         }
         else
         {
+            @if (_field?.Minimum is { } lo) { <span class="mm" title="Minimum">@Num(lo)</span> }
             <input class="inline-edit @(_bad ? "bad" : "")" value="@Shown" placeholder="@(Value.Kind == RegionValueKind.Null ? "set a value" : "")"
                    title="@(_bad ? _badWhy : _field?.Description)" disabled="@(Service.RegionBusy)" @onchange="OnText" @onkeydown="OnKey" />
+            @if (_field?.Maximum is { } hi) { <span class="mm" title="Maximum">@Num(hi)</span> }
         }
     }
     else if (Value.Kind == RegionValueKind.Null) { <span class="val null">NULL</span> }
@@ -156,10 +156,12 @@
 
     private void Bad(string why) { _bad = true; _badWhy = why; Service.DiscardRegionEdit(); }
 
-    private void OnPick(ChangeEventArgs e)
+    private IReadOnlyList<ComboItem> ComboItems => Options.Select(o => new ComboItem(o, Label(o))).ToList();
+    private static string Num(double d) => d.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+    private void PickText(string text)
     {
-        var text = e.Value?.ToString() ?? "";
-        if (text == "") return;
+        if (text == "" && _field?.Enum?.Any(n => EnumText(n) == "") != true) return;
         var hit = _field?.Enum?.FirstOrDefault(n => EnumText(n) == text);
         Stage(hit?.DeepClone() ?? new JString(text), text);
     }

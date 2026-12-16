@@ -95,7 +95,7 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .btn.primary { background: #1a4fa0; color: #fff; border-color: #1a4fa0; } .btn.primary:hover:not(:disabled) { background: #163f80; }
 .edit-bar { display: inline-flex; gap: 4px; align-items: center; margin-left: 8px; }
 .value-editor { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-top: 1px solid #d5dae1; background: #f8f9fb; flex-wrap: wrap; }
-.ve-path { font-family: monospace; font-size: 12px; color: #4a5568; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ve-path { font-family: monospace; font-size: 12px; color: #4a5568; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ve-input { flex: 1; min-width: 200px; font: inherit; padding: 2px 6px; border: 1px solid #c3cad4; border-radius: 4px; }
 .ve-input.bad { border-color: #a31515; background: #fde6e6; }
 .err-text { color: #a31515; font-size: 12px; } .ok-text { color: #1d6b2f; }
@@ -140,3 +140,23 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .ui-label { font-size: 9px; line-height: 10px; color: #8a94a3; padding: 2px 8px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row.bad { background: #fde6e6; box-shadow: inset 3px 0 0 #c62828; }
 .row.bad-below { box-shadow: inset 3px 0 0 #e8a0a0; }
+
+/* filterable drop-down */
+.combo { flex: 1; min-width: 40px; display: flex; align-items: center; gap: 4px; height: 18px; line-height: 16px; font: inherit; font-size: 12px; padding: 0 4px; border: 1px solid #c3cad4; border-radius: 3px; background: #fff; cursor: pointer; text-align: left; overflow: hidden; white-space: nowrap; }
+.combo:disabled { opacity: .6; cursor: default; }
+.combo-text { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.combo-caret { flex: none; color: #6b7686; font-size: 10px; }
+.combo-pop { position: fixed; z-index: 91; width: 300px; display: flex; flex-direction: column; background: #fff; border: 1px solid #c3cad4; border-radius: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); white-space: normal; }
+.combo-filter { margin: 6px; font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid #c3cad4; border-radius: 4px; }
+.combo-list { max-height: 240px; overflow: auto; }
+.combo-item { padding: 5px 10px; font-size: 13px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combo-item:hover, .combo-item.hi { background: #eef1f5; }
+.combo-item.cur { font-weight: 600; }
+.combo-none { padding: 8px 10px; font-size: 12px; color: #8a94a3; }
+
+/* min and max next to a number input; link chip; list drag and drop */
+.mm { flex: none; font-size: 9px; color: #8a94a3; }
+.chip.c-link { background: #e6f0ff; color: #1a4fa0; padding: 0 4px; }
+.row[draggable="true"] { cursor: grab; }
+.row.drop { box-shadow: inset 0 2px 0 #1a4fa0; }
+.ve-copy { margin-left: auto; border: 0; background: none; cursor: pointer; font-size: 13px; color: #4a5568; padding: 0 4px; }

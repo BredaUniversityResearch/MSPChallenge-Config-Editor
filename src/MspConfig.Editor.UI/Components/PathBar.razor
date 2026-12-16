@@ -1,14 +1,24 @@
 @implements IDisposable
 @inject WorkspaceService Service
+@inject IJSRuntime Js
 
 @{ var path = Service.Columns?.CurrentPath() ?? ""; }
 @if (path != "")
 {
-    <div class="value-editor"><span class="ve-path" title="@path">@path</span></div>
+    <div class="value-editor"><span class="ve-path" title="@path">@path</span>
+        <button class="ve-copy" title="Copy the path" @onclick="() => Copy(path)">@(_copied ? "✓" : "⧉")</button></div>
 }
 
 @code {
+    private bool _copied;
+
+    private async Task Copy(string path)
+    {
+        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", path); _copied = true; }
+        catch (JSException) { _copied = false; }
+    }
+
     protected override void OnInitialized() => Service.Changed += OnChanged;
-    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnChanged() { _copied = false; _ = InvokeAsync(StateHasChanged); }
     public void Dispose() => Service.Changed -= OnChanged;
 }

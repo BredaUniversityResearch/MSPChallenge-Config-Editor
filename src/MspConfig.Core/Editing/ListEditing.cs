@@ -7,7 +7,8 @@ namespace MspConfig.Core.Editing;
 
 /// <summary>What a row of the view offers in the list menu.</summary>
 public sealed record ListActions(
-    bool IsList, bool IsItem, int Index, int Count, bool CanReset, bool IsInfoList, bool IsInfoItem, bool CanRemoveInfo);
+    bool IsList, bool IsItem, int Index, int Count, bool CanReset, bool IsInfoList, bool IsInfoItem, bool CanRemoveInfo,
+    bool IsNameMap = false, bool IsNameEntry = false);
 
 public sealed partial class EditSession
 {
@@ -179,6 +180,8 @@ public sealed partial class EditSession
     public ListActions? ListActionsFor(string viewPath)
     {
         var steps = Steps(viewPath);
+        if (IsNameMap(viewPath) && Find(viewPath) != null) return new ListActions(false, false, 0, 0, false, false, false, false, IsNameMap: true);
+        if (IsNameMapEntry(viewPath) && Find(viewPath) != null) return new ListActions(false, false, 0, 0, false, false, false, false, IsNameEntry: true);
         if (steps.Length < 2 || steps[0] != "datamodel") return null;
         var node = Find(viewPath);
         if (node == null) return null;

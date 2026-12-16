@@ -47,6 +47,8 @@ public sealed class WorkspaceService
     public EditSession? Edit { get; private set; }
     /// <summary>The text of the last "Copy value" (paste works inside the app even when the browser blocks the clipboard).</summary>
     public string? Clipboard { get; set; }
+    /// <summary>The list item that is being dragged: the list path and the item index.</summary>
+    public (string List, int Index)? Drag { get; set; }
     public bool Dirty => Edit?.Dirty == true;
     public bool CanEdit => Edit != null && SelectedWorkspace?.Store.Capabilities.CanWrite == true;
     public SaveResult? LastSave { get; private set; }

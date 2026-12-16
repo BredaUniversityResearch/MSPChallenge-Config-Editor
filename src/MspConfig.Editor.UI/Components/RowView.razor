@@ -4,14 +4,20 @@
 @using System.Text.RegularExpressions
 @if (PendingGen != null) { <div class="menu-backdrop" @onclick="Service.DiscardGenericEdit"></div> }
 @if (_field?.UiLabel is { } uiLabel) { <div class="ui-label">@uiLabel</div> }
-<div class="row @(Problem != null ? "bad" : ProblemBelow ? "bad-below" : "") @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Tip">
+<div class="row @(_drop ? "drop" : "") @(Problem != null ? "bad" : ProblemBelow ? "bad-below" : "") @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Tip"
+     draggable="@DragAttr" @ondragstart="OnDragStart" @ondragend="OnDragEnd" @ondragenter="OnDragEnter" @ondragleave="OnDragLeave"
+     @ondragover="() => { }" @ondragover:preventDefault="@CanDrop" @ondrop="OnDrop" @ondrop:preventDefault="@CanDrop">
     <span class="cap">@ViewTree.Caption(Row, ItemLabelKey)</span>
     @if (OverrideCount > 0)
     {
         <span class="chip c-overrides @(CanShowRegions ? "click" : "")" title="@OverrideCount region value(s) replace the generic here or below@(CanShowRegions ? " (click to list the regions)" : "")"
               @onclick="OnChipClick" @onclick:stopPropagation="CanShowRegions">@OverrideCount @(OverrideCount == 1 ? "override" : "overrides")</span>
     }
-    <Chip Node="Row" Show="ShowLabels" GenericName="GenericName" />
+    @if (Row.Key == "msp_config_generic_name")
+    {
+        <span class="chip c-link" title="Links this layer to the generic layer it inherits from">&#128279;</span>
+    }
+    else { <Chip Node="Row" Show="ShowLabels" GenericName="GenericName" /> }
     @if (_field?.OverridableForced == true && Row.Origin == Origin.Overridden)
     {
         <span class="chip c-incorrect" title="By design a region does not override this field: change the value back to the generic one">should not be overridden</span>
@@ -26,10 +32,7 @@
     {
         @if (Control == Ctl.Select)
         {
-            <select class="inline-edit" title="@FieldTip" @onchange="OnPick">
-                @if (Row.Origin == Origin.None) { <option value="" selected></option> }
-                @foreach (var o in Options) { <option value="@o" selected="@(o == Initial && Row.Origin != Origin.None)">@Label(o)</option> }
-            </select>
+            <Combo Class="inline-edit" Title="@FieldTip" Items="ComboItems" Value="@(Row.Origin == Origin.None ? null : Initial)" OnPick="PickText" />
         }
         else if (Control == Ctl.Flag)
         {
@@ -41,8 +44,10 @@
         }
         else
         {
+            @if (_field?.Minimum is { } lo) { <span class="mm" title="Minimum">@Num(lo)</span> }
             <input class="inline-edit @(_bad ? "bad" : "")" value="@Initial" placeholder="@(Row.Origin == Origin.None ? "set a value" : "")"
                    title="@(_bad ? _badWhy : _error ?? FieldTip)" @onchange="OnText" />
+            @if (_field?.Maximum is { } hi) { <span class="mm" title="Maximum">@Num(hi)</span> }
             @if (Control == Ctl.Color)
             {
                 <input type="color" class="inline-color" value="@ColorHex" title="Pick a colour (the alpha part is kept)" @onchange="OnColor" />
@@ -95,6 +100,18 @@
                         <button @onclick="() => AddField(f)">Add field @f</button>
                     }
                 }
+                @if (_la is { IsNameMap: true })
+                {
+                    @if (!_adding) { <button @onclick="() => _adding = true">Add layer name…</button> }
+                    else
+                    {
+                        <div class="menu-add">
+                            <input placeholder="region layer name" @bind="_newName" @bind:event="oninput" @onkeydown="OnNameKey" />
+                            <button @onclick="AddName">Add</button>
+                        </div>
+                    }
+                }
+                @if (_la is { IsNameEntry: true }) { <button @onclick="RemoveName">Remove layer name</button> }
                 @if (_la is { IsInfoList: true })
                 {
                     @if (!_adding) { <button @onclick="() => _adding = true">Add property…</button> }
@@ -112,7 +129,7 @@
                     @if (Row.Origin != Origin.Generic && !Service.Edit!.IsGeneric) { <button @onclick="ResetValue">@(_inList ? "Reset list to generic" : "Reset to generic")</button> }
                     @if (!_inList) { <button @onclick="SetNone">Set NULL</button> }
                 }
-                @if (Service.CanJumpToGeneric && Path != null) { <button @onclick="JumpToGeneric">Go to generic field</button> }
+                @if (Service.CanJumpToGeneric && Path != null && Row.Origin != Origin.Region) { <button @onclick="JumpToGeneric">Go to generic field</button> }
                 @if (IsLeaf)
                 {
                     <button @onclick="CopyValue">Copy value</button>
@@ -188,10 +205,32 @@
 
     private void AddItem() => Run(s => s.ListAdd(Path!));
     private void DuplicateItem() => Run(s => s.ListDuplicate(ParentPath, _la!.Index));
+    // drag and drop of list items: the row is the handle; Move up / Move down stay in the menu for touch screens
+    private bool _drop;
+    private string? DragAttr => CanDrag ? "true" : null;
+    private bool CanDrag => _la is { IsItem: true } && Service.CanEdit && Path != null;
+    private bool CanDrop => CanDrag && Service.Drag is { } d && d.List == ParentPath && d.Index != _la!.Index;
+    private void OnDragStart(DragEventArgs e) { if (CanDrag) Service.Drag = (ParentPath, _la!.Index); }
+    private void OnDragEnd() { Service.Drag = null; _drop = false; }
+    private void OnDragEnter() { if (CanDrop) _drop = true; }
+    private void OnDragLeave() => _drop = false;
+    private void OnDrop()
+    {
+        _drop = false;
+        if (!CanDrop) return;
+        var from = Service.Drag!.Value.Index;
+        var to = _la!.Index;
+        Service.Drag = null;
+        Run(s => s.ListMove(ParentPath, from, to - from));
+    }
+
     private void RemoveItem() => Run(s => s.ListRemove(ParentPath, _la!.Index));
     private void MoveItem(int delta) => Run(s => s.ListMove(ParentPath, _la!.Index, delta));
     private IReadOnlyList<string> MissingFields => !IsLeaf && Path != null && Service.CanEdit ? Service.Edit!.MissingFields(Path) : Array.Empty<string>();
     private void AddField(string field) => Run(s => s.AddField(Path!, field));
+    private void OnNameKey(KeyboardEventArgs e) { if (e.Key == "Enter") AddName(); }
+    private void AddName() { var n = _newName; _adding = false; _newName = ""; Run(s => s.NameMapAdd(n)); }
+    private void RemoveName() => Run(s => s.NameMapRemove(Path!));
     private void RemoveProperty() => Run(s => s.InfoRemove(Path!));
     private void OnAddKey(KeyboardEventArgs e) { if (e.Key == "Enter") AddProperty(); }
 
@@ -308,10 +347,12 @@
         return null;
     }
 
-    private void OnPick(ChangeEventArgs e)
+    private IReadOnlyList<ComboItem> ComboItems => Options.Select(o => new ComboItem(o, Label(o))).ToList();
+    private static string Num(double d) => d.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+    private void PickText(string text)
     {
-        var text = e.Value?.ToString() ?? string.Empty;
-        if (text == "") return;
+        if (text == "" && _field?.Enum?.Any(n => EnumText(n) == "") != true) return;
         var hit = _field?.Enum?.FirstOrDefault(n => EnumText(n) == text);
         Commit(hit?.DeepClone() ?? new JString(text));
     }

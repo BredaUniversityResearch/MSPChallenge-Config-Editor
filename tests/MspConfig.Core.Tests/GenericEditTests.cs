@@ -23,6 +23,18 @@ public class GenericEditTests
     }
 
     [Fact]
+    public async Task Layer_names_of_a_generic_can_get_and_lose_a_mapping()
+    {
+        var (_, s) = await OpenGeneric();
+        Assert.True(s.NameMapAdd("Windmills", "Wind farms").Ok);
+        Assert.Equal("Wind farms", s.Document.GetObject("layer_names")!.GetString("Windmills"));
+        Assert.False(s.NameMapAdd("Windmills").Ok);
+        Assert.True(s.IsNameMapEntry("layer_names/Windmills"));
+        Assert.True(s.NameMapRemove("layer_names/Windmills").Ok);
+        Assert.False(s.Document.GetObject("layer_names")?.Has("Windmills") == true);
+    }
+
+    [Fact]
     public async Task A_generic_without_parent_has_an_edit_session_and_a_scalar_is_written_to_it()
     {
         var (_, s) = await OpenGeneric();

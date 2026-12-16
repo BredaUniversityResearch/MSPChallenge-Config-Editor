@@ -1,0 +1,92 @@
+@* A drop-down with a filter: click opens a list with a filter box, Enter picks the highlighted item, Esc closes. *@
+<button type="button" class="combo @Class" title="@Title" disabled="@Disabled" @onclick="Open" @onclick:stopPropagation>
+    <span class="combo-text">@Shown</span><span class="combo-caret">&#9662;</span>
+</button>
+@if (_open)
+{
+    <div class="menu-backdrop" @onclick="Close" @onclick:stopPropagation></div>
+    <div class="combo-pop" style="@PopStyle" @onclick:stopPropagation>
+        <input class="combo-filter" @ref="_input" placeholder="filter…" value="@_filter" @oninput="OnFilter" @onkeydown="OnKey" />
+        <div class="combo-list">
+            @for (var i = 0; i < _shown.Count; i++)
+            {
+                var item = _shown[i];
+                var at = i;
+                <div class="combo-item @(at == _hi ? "hi" : "") @(item.Value == Value ? "cur" : "")" @onclick="() => Pick(item)">@item.Label</div>
+            }
+            @if (_shown.Count == 0) { <div class="combo-none">nothing matches</div> }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ComboItem> Items { get; set; } = Array.Empty<ComboItem>();
+    /// <summary>The selected value; null when nothing is set.</summary>
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<string> OnPick { get; set; }
+
+    private bool _open, _focus;
+    private string _filter = "";
+    private int _hi;
+    private double _x, _y;
+    private List<ComboItem> _shown = new();
+    private ElementReference _input;
+
+    private string Shown => Value == null ? "" : Items.FirstOrDefault(i => i.Value == Value)?.Label ?? Value;
+    private string PopStyle => FormattableString.Invariant($"left:{_x}px;top:min({_y}px,calc(100vh - 280px))");
+
+    private void Open(MouseEventArgs e)
+    {
+        _x = Math.Max(4, e.ClientX - 40);
+        _y = e.ClientY + 10;
+        _filter = "";
+        Refilter();
+        _hi = Math.Max(0, _shown.FindIndex(i => i.Value == Value));
+        _open = true;
+        _focus = true;
+    }
+
+    private void Close() => _open = false;
+
+    private void OnFilter(ChangeEventArgs e)
+    {
+        _filter = e.Value?.ToString() ?? "";
+        Refilter();
+        _hi = 0;
+    }
+
+    private void Refilter()
+    {
+        var f = _filter.Trim();
+        _shown = f.Length == 0
+            ? Items.ToList()
+            : Items.Where(i => i.Label.Contains(f, StringComparison.OrdinalIgnoreCase) || i.Value.Contains(f, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown": _hi = Math.Min(_hi + 1, _shown.Count - 1); break;
+            case "ArrowUp": _hi = Math.Max(_hi - 1, 0); break;
+            case "Enter": if (_hi >= 0 && _hi < _shown.Count) await Pick(_shown[_hi]); break;
+            case "Escape": Close(); break;
+        }
+    }
+
+    private async Task Pick(ComboItem item)
+    {
+        _open = false;
+        await OnPick.InvokeAsync(item.Value);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focus) return;
+        _focus = false;
+        try { await _input.FocusAsync(); } catch (InvalidOperationException) { }
+    }
+}

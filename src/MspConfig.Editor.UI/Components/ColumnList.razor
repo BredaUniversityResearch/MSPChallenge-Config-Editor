@@ -92,7 +92,7 @@
 
     private void Recompute()
     {
-        var normal = Arrange(Column.Rows.Where(r => !ViewTree.IsScribanKey(r.Key)).ToList());
+        var normal = Arrange(Column.Rows.Where(r => !ViewTree.IsScribanKey(r.Key) && !IsHidden(r)).ToList());
         Scriban = Column.Rows.Where(r => ViewTree.IsScribanKey(r.Key)).ToList();
         // "only changed": drop what comes unchanged from the generic
         Visible = HideGeneric && ShowLabels ? normal.Where(r => !Unchanged(r)).ToList() : normal;
@@ -100,6 +100,9 @@
         if (f.Length > 0) Visible = Visible.Where(r => ViewTree.Caption(r, Schema.Lookup(Column.Prefix)?.ItemLabel).Contains(f, StringComparison.OrdinalIgnoreCase)).ToList();
         Hidden = normal.Count - Visible.Count;
     }
+
+    // the old CEL settings are not edited any more (the schema still reads them)
+    private bool IsHidden(ViewNode r) => r.Key == "CEL" && Column.Prefix == "datamodel/simulation_settings";
 
     private static bool Unchanged(ViewNode r) =>
         r.Origin == Origin.Generic || r.Origin == Origin.Container && r.OverrideCount == 0;
