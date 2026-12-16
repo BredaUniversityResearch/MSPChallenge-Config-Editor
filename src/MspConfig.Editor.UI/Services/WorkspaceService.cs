@@ -106,6 +106,7 @@ public sealed class WorkspaceService
     private async Task FinishRegionWriteAsync(Workspace w, QuickEditResult r, string regionName, bool undone = false)
     {
         PendingRegion = null;
+        PendingGeneric = null;
         RegionBusy = false;
         RegionMessageOk = r.Ok;
         RegionMessage = r.Message;
@@ -117,6 +118,8 @@ public sealed class WorkspaceService
             await Task.Yield();
             await BuildOverridesAsync(w, cur, _openVersion, doc); // only the region that was written is read again
         }
+        // a generic was written from the open region (or that is taken back): the region is merged again
+        else if (r.Ok && Current is { Kind: ConfigKind.Region }) await ReloadCurrentAsync(w);
         Changed?.Invoke();
     }
 
@@ -198,25 +201,82 @@ public sealed class WorkspaceService
     /// </summary>
     public async Task<string?> JumpToGenericAsync(string viewPath)
     {
-        if (Current is not { Kind: ConfigKind.Region, Chain.Count: > 0 } cur || SelectedWorkspace is not { } w) return "There is no generic config.";
+        var (entry, path, error) = await ResolveGenericAsync(viewPath);
+        if (entry == null || path == null) return error;
+        SelectAt(SelectedWorkspace!, entry, path);
+        return null;
+    }
+
+    /// <summary>The direct generic of the open region and the path of a region field in it.</summary>
+    private async Task<(FileEntry? Entry, string? Path, string? Error)> ResolveGenericAsync(string viewPath)
+    {
+        if (Current is not { Kind: ConfigKind.Region, Chain.Count: > 0 } cur || SelectedWorkspace is not { } w) return (null, null, "There is no generic config.");
         var paths = w.Set.PathsOf(cur.Chain[^1]);
-        if (paths.Count != 1 || w.Set.Find(paths[0]) is not { } entry) return "The generic config \"" + cur.Chain[^1] + "\" is not found (or not unique).";
+        if (paths.Count != 1 || w.Set.Find(paths[0]) is not { } entry) return (null, null, "The generic config \"" + cur.Chain[^1] + "\" is not found (or not unique).");
         var path = viewPath;
         var parts = viewPath.Split('/');
         if (parts.Length >= 3 && parts[0] == "datamodel" && parts[1] == "meta" && int.TryParse(parts[2], out var i))
         {
             var mine = (cur.Document.GetObject("datamodel")?.Get("meta") as JArray)?.Items.ElementAtOrDefault(i) as JObject;
             var name = mine?.GetString("msp_config_generic_name");
-            if (string.IsNullOrEmpty(name)) return "This layer is not in the generic config.";
+            if (string.IsNullOrEmpty(name)) return (null, null, "This layer is not in the generic config.");
             var (doc, _) = await w.Set.LoadWithParentsAsync(entry.Path);
             var meta = doc.GetObject("datamodel")?.Get("meta") as JArray;
             var at = meta?.Items.FindIndex(l => l is JObject o && o.GetString("msp_config_generic_name") == name) ?? -1;
-            if (at < 0) return "The layer \"" + name + "\" is not in the generic config.";
+            if (at < 0) return (null, null, "The layer \"" + name + "\" is not in the generic config.");
             parts[2] = at.ToString();
             path = string.Join('/', parts);
         }
-        SelectAt(w, entry, path);
-        return null;
+        return (entry, path, null);
+    }
+
+    // ---- changing a value of the generic from a region ----
+
+    /// <summary>A value typed on a field that comes from the generic; it waits for Save or Discard (path in the region's view).</summary>
+    public sealed record PendingGenericEdit(string ViewPath, JNode Value, string Shown, string GenericName);
+
+    public PendingGenericEdit? PendingGeneric { get; private set; }
+
+    public void StageGenericEdit(string viewPath, JNode value, string shown)
+    {
+        if (RegionBusy || Current is not { Kind: ConfigKind.Region, Chain.Count: > 0 } cur) return;
+        if (Dirty)
+        {
+            RegionMessageOk = false;
+            RegionMessage = "This region has unsaved changes: save or undo them before changing the generic.";
+            RegionUndo = null;
+            Changed?.Invoke();
+            return;
+        }
+        PendingGeneric = new PendingGenericEdit(viewPath, value, shown, cur.Chain[^1]);
+        RegionMessage = null;
+        Changed?.Invoke();
+    }
+
+    public void DiscardGenericEdit() { PendingGeneric = null; Changed?.Invoke(); }
+
+    public async Task ConfirmGenericEditAsync()
+    {
+        if (PendingGeneric is not { } p || SelectedWorkspace is not { } w || RegionBusy) return;
+        RegionBusy = true;
+        Changed?.Invoke();
+        QuickEditResult r;
+        try
+        {
+            var (entry, path, error) = await ResolveGenericAsync(p.ViewPath);
+            r = entry == null || path == null ? new QuickEditResult(false, error ?? "No generic config.")
+                : await RegionQuickEdit.SetAsync(w.Set, entry.Path, path, p.Value);
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { r = new QuickEditResult(false, e.Message); }
+        await FinishRegionWriteAsync(w, r, p.GenericName);
+    }
+
+    /// <summary>Opens the selected file again (after a file it depends on was written), at the same place.</summary>
+    private async Task ReloadCurrentAsync(Workspace w)
+    {
+        if (SelectedFile is not { } file) return;
+        _pendingPath = Columns?.CurrentPath();
+        await OpenCurrentAsync(w, file);
     }
 
     public void Select(Workspace w, FileEntry? file)
@@ -263,6 +323,7 @@ public sealed class WorkspaceService
         LastSave = null;
         Edit = null;
         PendingRegion = null;
+        PendingGeneric = null;
         RegionMessage = null;
         RegionUndo = null;
         ResetImpact();

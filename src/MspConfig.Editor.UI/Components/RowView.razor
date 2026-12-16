@@ -2,8 +2,9 @@
 @inject IJSRuntime Js
 @inject SchemaService Schema
 @using System.Text.RegularExpressions
+@if (PendingGen != null) { <div class="menu-backdrop" @onclick="Service.DiscardGenericEdit"></div> }
 @if (_field?.UiLabel is { } uiLabel) { <div class="ui-label">@uiLabel</div> }
-<div class="row @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
+<div class="row @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
     <span class="cap">@ViewTree.Caption(Row)</span>
     @if (OverrideCount > 0)
     {
@@ -104,6 +105,14 @@
         }
     }
 </div>
+@if (PendingGen is { } pg)
+{
+    <div class="row-confirm">
+        <span class="muted">Changes the generic for every region that uses it.</span>
+        <button class="btn primary" disabled="@(Service.RegionBusy)" @onclick="Service.ConfirmGenericEditAsync">@(Service.RegionBusy ? "Saving…" : "Save to " + pg.GenericName + ".json")</button>
+        <button class="btn" disabled="@(Service.RegionBusy)" @onclick="Service.DiscardGenericEdit">Discard</button>
+    </div>
+}
 
 @code {
     [Parameter, EditorRequired] public ViewNode Row { get; set; } = null!;
@@ -199,7 +208,23 @@
     private bool OverrideAllowed =>
         Service.Edit!.IsGeneric || _field == null || Row.Origin is not (Origin.Generic or Origin.Overridden)
         || _field.Overridable || (_field.OverridableForced && Row.Origin == Origin.Overridden);
-    private bool Inline => Editable;
+    // a field of a region that comes from the generic and may not be overridden: typing changes the generic (after a confirm)
+    private bool GenericMode =>
+        Path != null && IsLeaf && Service.CanEdit && Service.CanJumpToGeneric && Service.Edit is { IsGeneric: false }
+        && Row.Origin == Origin.Generic && !OverrideAllowed;
+    private bool Inline => Editable || GenericMode;
+    private WorkspaceService.PendingGenericEdit? PendingGen => Service.PendingGeneric is { } g && g.ViewPath == Path ? g : null;
+
+    // a typed value goes to this file, or (GenericMode) waits for the confirm bar that saves it to the generic
+    private void Commit(JNode value)
+    {
+        if (GenericMode)
+        {
+            var shown = value switch { JString t => t.Value, JNumber n => n.Raw, JBool b => b.Value ? "true" : "false", _ => "" };
+            Service.StageGenericEdit(Path!, value, shown);
+        }
+        else Run(s => s.Set(Path!, value));
+    }
     private JNode? Typed => Row.Value is null or JNull ? Row.Inherited : Row.Value;
     private Kind CurrentKind => Typed switch { JBool => Kind.Bool, JNumber => Kind.Number, _ => Kind.String };
     private Kind _kind => CurrentKind;
@@ -226,12 +251,12 @@
             if (!NumberRx.IsMatch(text.Trim())) { Bad("Not a valid number"); return; }
             if (_field?.IsInteger == true && !IntegerRx.IsMatch(text.Trim())) { Bad("Must be a whole number"); return; }
             if (OutOfRange(text.Trim()) is { } range) { Bad(range); return; }
-            Run(s => s.Set(Path!, new JNumber(text.Trim())));
+            Commit(new JNumber(text.Trim()));
         }
         else
         {
             if (_field?.Pattern is { } pattern && !PatternOk(pattern, text)) { Bad("Does not match the format " + pattern); return; }
-            Run(s => s.Set(Path!, new JString(text)));
+            Commit(new JString(text));
         }
     }
 
@@ -257,19 +282,19 @@
         var text = e.Value?.ToString() ?? string.Empty;
         if (text == "") return;
         var hit = _field?.Enum?.FirstOrDefault(n => EnumText(n) == text);
-        Run(s => s.Set(Path!, hit?.DeepClone() ?? new JString(text)));
+        Commit(hit?.DeepClone() ?? new JString(text));
     }
 
-    private void OnFlag(ChangeEventArgs e) => Run(s => s.Set(Path!, new JNumber(e.Value is true ? "1" : "0")));
+    private void OnFlag(ChangeEventArgs e) => Commit(new JNumber(e.Value is true ? "1" : "0"));
 
     private void OnColor(ChangeEventArgs e)
     {
         var picked = (e.Value?.ToString() ?? "#000000").ToUpperInvariant();
         var alpha = HexRx.IsMatch(Initial) && Initial.Length == 9 ? Initial[7..].ToUpperInvariant() : "";
-        Run(s => s.Set(Path!, new JString(picked + alpha)));
+        Commit(new JString(picked + alpha));
     }
 
-    private void OnBool(ChangeEventArgs e) => Run(s => s.Set(Path!, new JBool(e.Value is true)));
+    private void OnBool(ChangeEventArgs e) => Commit(new JBool(e.Value is true));
     private void ResetValue() => Run(s => _inList ? s.ResetList(Path!) : s.Reset(Path!));
     private void SetNone() => Run(s => s.SetNone(Path!));
 
