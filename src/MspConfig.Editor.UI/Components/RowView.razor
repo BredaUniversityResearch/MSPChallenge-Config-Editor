@@ -152,6 +152,7 @@
         _choices = null;
         if (_field?.OptionsFile is { } file) _choices = await Schema.OptionsAsync(file);
         else if (_field?.Reference == "layer" && Service.CanEdit) _choices = Service.Edit!.LayerNames();
+        else if (_field?.Reference == "generic_layer" && Service.CanEdit && Service.Edit is { IsGeneric: false } re) _choices = re.GenericLayerNames();
         var edit = Path != null && Service.CanEdit ? Service.Edit : null;
         _la = edit?.ListActionsFor(Path!);
         _inList = edit?.IsInList(Path!) == true;

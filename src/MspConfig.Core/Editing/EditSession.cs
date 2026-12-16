@@ -67,6 +67,15 @@ public sealed partial class EditSession
                 if (layer is JObject o && o.GetString(key) is { Length: > 0 } name && !names.Contains(name)) names.Add(name);
         return names;
     }
+    /// <summary>The generic layer names a region layer can be linked to (msp_config_generic_name of the layers of its parents).</summary>
+    public IReadOnlyList<string> GenericLayerNames()
+    {
+        var names = new List<string>();
+        if (!IsGeneric && Pool.GetObject("datamodel")?.Get("meta") is JArray meta)
+            foreach (var layer in meta.Items)
+                if (layer is JObject o && o.GetString("msp_config_generic_name") is { Length: > 0 } name && !names.Contains(name)) names.Add(name);
+        return names;
+    }
     public bool Dirty => _pos != _savedPos;
     public bool CanUndo => _pos > 0;
     public bool CanRedo => _pos < _stack.Count;

@@ -36,3 +36,4 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
 - Objects without any `x-ui-*` keyword keep their document order.
 - `type: integer`: text input rejects non-integers.
 - `x-ui-label`: the label the old Unity editor showed; shown in a small font above the row, the field name stays.
+- `x-reference: generic_layer`: dropdown of the layer names of the parent generics (a region layer's `msp_config_generic_name`).

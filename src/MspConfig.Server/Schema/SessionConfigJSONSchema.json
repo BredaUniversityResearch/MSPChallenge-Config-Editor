@@ -1627,12 +1627,19 @@
                 "x-ui-section": "General Settings",
                 "x-ui-label": "Name"
               },
+              "msp_config_generic_name": {
+                "type": "string",
+                "description": "The layer of the generic config this layer builds on (a region only; the merged config does not have it)",
+                "x-reference": "generic_layer",
+                "x-ui-section": "General Settings",
+                "x-ui-after": "layer_name"
+              },
               "layer_geotype": {
                 "type": "string",
                 "description": "The type of geometry the data layer consists of",
                 "enum": ["polygon", "point", "line", "raster"],
                 "x-ui-section": "General Settings",
-                "x-ui-after": "layer_name",
+                "x-ui-after": "msp_config_generic_name",
                 "x-ui-label": "Geotype"
               },
               "layer_entity_value_max": {

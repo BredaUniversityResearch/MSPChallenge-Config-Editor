@@ -162,6 +162,22 @@ public class SaveTests
     }
 
     [Fact]
+    public async Task The_link_to_the_generic_layer_is_shown_listed_and_can_be_moved_to_another_generic_layer()
+    {
+        var (set, s) = await EditTests.Open();
+        var layer = s.Opened.View!.Find("datamodel")!.Find("meta")!.Children![0];
+        Assert.Equal("A", ((JString)layer.Find("msp_config_generic_name")!.Value!).Value);
+        Assert.Equal("region", layer.Find("msp_config_generic_name")!.Origin.ToString().ToLowerInvariant());
+        Assert.Contains("A", s.GenericLayerNames());
+        var other = s.GenericLayerNames().First(n => n != "A");
+        Assert.True(s.Set("datamodel/meta/0/msp_config_generic_name", new JString(other)).Ok);
+        Assert.Empty(ConfigSaver.PrunePlan(s));
+        Assert.True((await ConfigSaver.SaveAsync(s, set)).Ok);
+        var saved = JsonReader.Parse(await set.Store.ReadAsync("r.json")).Root;
+        Assert.Equal(other, saved.GetObject("datamodel")!.GetArray("meta")!.Items[0].As<JObject>().GetString("msp_config_generic_name"));
+    }
+
+    [Fact]
     public async Task Save_is_refused_on_a_conflict_unless_overwrite_is_chosen()
     {
         var (set, s) = await EditTests.Open();

@@ -30,7 +30,7 @@ public sealed class ViewNode
 public static class ProvenanceBuilder
 {
     public static readonly string[] AlwaysRegionLayerKeys =
-        { "layer_name", "layer_download_from_geoserver", "layer_raster_minimum_value_cutoff", "layer_property_as_type" };
+        { "layer_name", "msp_config_generic_name", "layer_download_from_geoserver", "layer_raster_minimum_value_cutoff", "layer_property_as_type" };
 
     public static ViewNode Build(JObject pool, JObject region, JObject merged)
     {
@@ -115,6 +115,12 @@ public static class ProvenanceBuilder
             if (reg != null && Php.IsSet(reg, "msp_config_generic_name")) generic.TryGetValue(Php.Str(reg.Get("msp_config_generic_name")), out gen);
             var node = Obj(i.ToString(), layers[i], gen, reg, k => AlwaysRegionLayerKeys.Contains(k), (k, v, g, r) =>
                 k == "layer_info_properties" && v is JArray arr ? InfoProperties(arr, g?.Get(k) as JArray, r?.Get(k) as JArray) : null);
+            // the merge drops the link to the generic layer from the final config; the region still has it, and it can be changed
+            if (reg != null && Php.IsSet(reg, "msp_config_generic_name") && node.Find("msp_config_generic_name") == null)
+            {
+                var at = node.Children!.FindIndex(c => c.Key == "layer_name") + 1;
+                node.Children.Insert(at, new ViewNode { Key = "msp_config_generic_name", Value = reg.Get("msp_config_generic_name"), Origin = Origin.Region });
+            }
             // a layer with no generic is region-only; a layer with a generic is "from generic"
             node.Note = gen != null ? "from_generic" : reg != null && Php.IsSet(reg, "msp_config_generic_name") ? "alias" : "region_only";
             list.Children!.Add(node);
