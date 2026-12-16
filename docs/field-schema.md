@@ -39,3 +39,13 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
 - `type: integer`: text input rejects non-integers.
 - `x-ui-label`: the label the old Unity editor showed; shown in a small font above the row, the field name stays.
 - `x-reference: generic_layer`: dropdown of the layer names of the parent generics (a region layer's `msp_config_generic_name`).
+
+## Validation and the dropdown
+- On open, every value is checked against the schema: `enum`, `minimum`, `maximum` and `integer`. A finding is an error
+  (red row, listed under Issues); errors block a save, warnings do not. A region is checked by its own file, other files
+  by their merged result. Complete and legacy files are checked too, but stay read-only.
+- A dropdown (enum, `x-reference`, `x-options-file`) is filterable: type to narrow, arrows move, Enter picks, Esc closes.
+  A value that is not in the list is inserted at the top, so it stays visible and can be fixed.
+- A field of the schema that the file lacks (e.g. `policy_type`) gets an "Add field <name>" entry in the row menu.
+- `x-ui-label` / `x-ui-item-label` / `x-ui-first` are display hints only; they never change the saved JSON.
+

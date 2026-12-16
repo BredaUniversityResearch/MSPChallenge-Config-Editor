@@ -41,3 +41,20 @@ notes and the manual test list. Projects: `src/MspConfig.Core` (no I/O), `MspCon
 `MspConfig.Server` (folder service + static host), `MspConfig.Editor.UI` (Razor components), `MspConfig.Web`
 (WebAssembly host). `dotnet test` from the repo root covers Core, the stores and the folder service; the Razor library
 compiles but has no component tests yet.
+
+## Using the editor
+
+- **Opening:** pick a folder; the editor remembers the last folder, file and path (browser storage) and restores them on a
+  new visit. Without parameters in the address, the saved state is used.
+- **Saving:** one click on Save writes the file, no dialog. A failed save shows its reason; errors block a save. The save
+  stamps `metadata` (`date_modified`, `editor_version`) and the view shows the stamped values at once.
+- **Issues and Impact:** both open as overlays on the config. Issues lists schema findings and warnings. For a generic,
+  Impact shows which regions change when it is saved; a link next to the file name ("unsaved · affects 3 of 5 regions")
+  and a count badge on the tab update about 1.5 s after an edit.
+- **Read-only:** complete and legacy configs, and files opened without write access, are read-only; the header chip, the
+  info bar and the row menu say why.
+- **Dropdowns:** filterable (type, arrows, Enter, Esc). Field hints (`x-ui-*`, `x-overridable*`): `docs/field-schema.md`.
+- **Version:** `run.ps1` reads `version.txt` of the server `dev` branch, builds the image with `MSP_EDITOR_VERSION` and tags
+  it `<image>:<version>` (push by hand; `-Version` overrides). The file panel shows "editor <version>"; saves write it to
+  `metadata.editor_version`.
+
