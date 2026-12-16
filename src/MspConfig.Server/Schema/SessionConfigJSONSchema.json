@@ -2352,7 +2352,7 @@
         "end": {
           "type": "integer",
           "minimum": 2000,
-          "maximum": 2080,
+          "maximum": 2100,
           "x-ui-after": "start"
         },
         "era_total_months": {
