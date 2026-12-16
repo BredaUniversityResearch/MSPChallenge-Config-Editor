@@ -37,6 +37,10 @@ services:
       MSP_SCHEMA: "${MSP_SCHEMA:-}"
 '@
 
+# an older run.ps1 wrote .env: take those settings over
+$oldEnv = Join-Path $PSScriptRoot '.env'
+if (-not (Test-Path $envFile) -and (Test-Path $oldEnv)) { Copy-Item $oldEnv $envFile; Write-Host "Using the settings of $oldEnv (copied to $envFile)" }
+
 # compose only reads a file called .env on its own, so ours is passed explicitly
 $envArg = if (Test-Path $envFile) { @('--env-file', $envFile) } else { @() }
 if ($Down) { docker compose @envArg down; exit $LASTEXITCODE }
