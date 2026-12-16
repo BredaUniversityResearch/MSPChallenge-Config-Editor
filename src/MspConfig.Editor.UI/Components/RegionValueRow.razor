@@ -61,7 +61,14 @@
     private bool _bad;
     private string? _badWhy;
 
-    protected override void OnParametersSet() => _field = Schema.Lookup(GenericPath);
+    // the values a dropdown offers besides an enum: an option file (x-options-file); x-reference needs the layers of the region
+    private IReadOnlyList<string>? _choices;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _field = Schema.Lookup(GenericPath);
+        _choices = _field?.OptionsFile is { } file ? await Schema.OptionsAsync(file) : null;
+    }
 
     private WorkspaceService.PendingRegionEdit? Pending =>
         Service.PendingRegion is { } p && p.Row.RegionPath == Value.RegionPath ? p : null;
@@ -80,7 +87,7 @@
 
     private Ctl Control =>
         _field?.IsFlag == true && IsNumber ? Ctl.Flag // a 0/1 enum with x-widget checkbox is a checkbox, not a list
-        : _field?.Enum is { Count: > 0 } ? Ctl.Select
+        : _field?.Enum is { Count: > 0 } || _choices is { Count: > 0 } ? Ctl.Select
         : IsBool ? Ctl.Bool : Ctl.Text;
 
     private string Shown => Pending?.Shown ?? Value.Value switch { JString s => s.Value, JNumber n => n.Raw, JBool b => b.Value ? "true" : "false", _ => "" };
@@ -89,7 +96,7 @@
     {
         get
         {
-            var list = _field!.Enum!.Select(EnumText).ToList();
+            var list = _field?.Enum is { Count: > 0 } e ? e.Select(EnumText).ToList() : _choices!.ToList();
             if (Value.Kind != RegionValueKind.Null && !list.Contains(Shown)) list.Insert(0, Shown);
             return list;
         }
@@ -122,6 +129,7 @@
         {
             var t = text.Trim();
             if (!NumberRx.IsMatch(t)) { Bad("Not a valid number"); return; }
+            if (_field?.IsInteger == true && !Regex.IsMatch(t, @"^-?(0|[1-9]\d*)$")) { Bad("Must be a whole number"); return; }
             if (OutOfRange(t) is { } range) { Bad(range); return; }
             Stage(new JNumber(t), t);
         }
@@ -144,7 +152,7 @@
     {
         var text = e.Value?.ToString() ?? "";
         if (text == "") return;
-        var hit = _field!.Enum!.FirstOrDefault(n => EnumText(n) == text);
+        var hit = _field?.Enum?.FirstOrDefault(n => EnumText(n) == text);
         Stage(hit?.DeepClone() ?? new JString(text), text);
     }
 

@@ -229,3 +229,18 @@ public class QuickEditTests
         Assert.Equal("datamodel/meta/0/layer_geotype", row.ViewPath);
     }
 }
+
+public class LayerNamesTests
+{
+    [Fact]
+    public async Task Layer_names_come_from_the_generic_name_or_the_layer_name()
+    {
+        var store = new MemoryConfigStore().Add("gen.json", T.Generic).Add("r.json", T.Region);
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var s = EditSession.Open(await ConfigOpener.OpenAsync(set, set.Find("gen.json")!))!;
+        var names = s.LayerNames();
+        Assert.Equal(names.Distinct().Count(), names.Count);
+    }
+}

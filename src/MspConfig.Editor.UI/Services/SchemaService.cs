@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using MspConfig.Core.Schema;
 
 namespace MspConfig.Editor.UI.Services;
@@ -10,12 +11,33 @@ public sealed class SchemaService
     public string? Source { get; private set; }
     public string? Error { get; private set; }
     public event Action? Changed;
+    private HttpClient? _http;
+    private readonly Dictionary<string, IReadOnlyList<string>> _options = new();
+
+    /// <summary>
+    /// The lines of an option file (x-options-file, served by api/options/{name}: non-empty, distinct, sorted), or null when it
+    /// cannot be read; a failure is not remembered, so it is tried again later.
+    /// </summary>
+    public async ValueTask<IReadOnlyList<string>?> OptionsAsync(string name)
+    {
+        if (_options.TryGetValue(name, out var cached)) return cached;
+        if (_http == null) return null;
+        try
+        {
+            var list = await _http.GetFromJsonAsync<List<string>>("api/options/" + Uri.EscapeDataString(name));
+            if (list == null) return null;
+            return _options[name] = list;
+        }
+        catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException) { return null; }
+    }
 
     public FieldInfo? Lookup(string? path) => path == null ? null : Current?.Lookup(path);
 
     /// <summary>Loads the schema; a change shows after "refresh list" or a reload. Failure only means no field hints.</summary>
     public async Task LoadAsync(HttpClient http)
     {
+        _http = http;
+        _options.Clear();
         try
         {
             using var res = await http.GetAsync("api/schema");

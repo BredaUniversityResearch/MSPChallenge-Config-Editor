@@ -1,3 +1,4 @@
+@inject SchemaService Schema
 <div class="col @(Folded ? "folded" : "") @(Folded && Pinned ? "open" : "") @(IsLast && !Folded ? "last" : "")">
   @if (Folded)
   {
@@ -38,6 +39,7 @@
         {
             @foreach (var row in Visible)
             {
+                @if (GroupStart(row) is { } g2) { <div class="group-title">@g2</div> }
                 <RowView Row="row" Path="@PathOf(row)" Selected="Column.Selected == row.Key" ShowLabels="ShowLabels" GenericName="GenericName"
                          OverrideCount="CountFor(row)" CanShowRegions="HasOwn(row)" OnShowRegions="() => OnShowRegions.InvokeAsync(row)" OnSelect="() => OnSelect.InvokeAsync(row)" />
             }
@@ -110,6 +112,17 @@
         Overrides?.At(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true;
 
     private int CountFor(ViewNode row) => Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
+
+    /// <summary>The section title (x-group) when the schema starts a group of fields at this row.</summary>
+    // Group title only on the first row of a run of rows in the same group.
+    private string? GroupStart(ViewNode row)
+    {
+        var g = GroupOf(row);
+        var i = Visible.IndexOf(row);
+        return g is not null && (i <= 0 || GroupOf(Visible[i - 1]) != g) ? g : null;
+    }
+
+    private string? GroupOf(ViewNode row) => Schema.Lookup(PathOf(row))?.Group;
 
     private string PathOf(ViewNode row) => Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key;
 

@@ -24,3 +24,10 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
   on such a value and allows changing or resetting it, not overriding it anew. Remove the flag once the data matches the generic.
 - A field with neither flag is not overridden by a region: in a region file the editor shows the generic value read-only.
   The nearest flag wins; a flag counts for everything below the field.
+
+## Editor behaviour of the extension keywords
+
+- `x-options-file`: dropdown filled from `GET /api/options/{name}` (files in `MSP_DATA_DIR`).
+- `x-reference: layer`: dropdown of the layer names in the open config (not yet in the Region values rows).
+- `x-group`: a title is shown above the first row of each group.
+- `type: integer`: text input rejects non-integers.

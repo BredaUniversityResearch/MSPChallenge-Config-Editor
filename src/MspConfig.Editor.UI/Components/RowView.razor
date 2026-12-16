@@ -124,6 +124,7 @@
     private string _newName = "";
     private string ParentPath => Path![..Path!.LastIndexOf('/')];
     private enum Ctl { Text, Bool, Select, Flag, Color }
+    private static readonly Regex IntegerRx = new(@"^-?(0|[1-9]\d*)$", RegexOptions.Compiled);
     private static readonly Regex HexRx = new("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", RegexOptions.Compiled);
     private FieldInfo? _field;
     private string? _badWhy;
@@ -131,9 +132,15 @@
     private double _x, _y;
     private string? _error;
 
-    protected override void OnParametersSet()
+    // the values a dropdown offers besides an enum: an option file (x-options-file) or the layers of the config (x-reference)
+    private IReadOnlyList<string>? _choices;
+
+    protected override async Task OnParametersSetAsync()
     {
         _field = Path != null ? Schema.Lookup(Path) : null;
+        _choices = null;
+        if (_field?.OptionsFile is { } file) _choices = await Schema.OptionsAsync(file);
+        else if (_field?.Reference == "layer" && Service.CanEdit) _choices = Service.Edit!.LayerNames();
         var edit = Path != null && Service.CanEdit ? Service.Edit : null;
         _la = edit?.ListActionsFor(Path!);
         _inList = edit?.IsInList(Path!) == true;
@@ -165,7 +172,7 @@
     {
         get
         {
-            var list = _field!.Enum!.Select(EnumText).ToList();
+            var list = _field?.Enum is { Count: > 0 } e ? e.Select(EnumText).ToList() : _choices!.ToList();
             if (Row.Origin != Origin.None && !list.Contains(Initial)) list.Insert(0, Initial); // a value the schema does not list stays visible
             return list;
         }
@@ -215,6 +222,7 @@
         if (_kind == Kind.Number)
         {
             if (!NumberRx.IsMatch(text.Trim())) { Bad("Not a valid number"); return; }
+            if (_field?.IsInteger == true && !IntegerRx.IsMatch(text.Trim())) { Bad("Must be a whole number"); return; }
             if (OutOfRange(text.Trim()) is { } range) { Bad(range); return; }
             Run(s => s.Set(Path!, new JNumber(text.Trim())));
         }
@@ -246,7 +254,7 @@
     {
         var text = e.Value?.ToString() ?? string.Empty;
         if (text == "") return;
-        var hit = _field!.Enum!.FirstOrDefault(n => EnumText(n) == text);
+        var hit = _field?.Enum?.FirstOrDefault(n => EnumText(n) == text);
         Run(s => s.Set(Path!, hit?.DeepClone() ?? new JString(text)));
     }
 

@@ -53,6 +53,20 @@ public sealed partial class EditSession
     public JObject Pool => Opened.Pool ?? _emptyPool;
     /// <summary>The document as it was opened (what the impact check compares against).</summary>
     public JObject OriginalDocument => _original;
+
+    /// <summary>
+    /// The layer names a field with x-reference "layer" can point to: the layers of this config (in a generic their
+    /// msp_config_generic_name, otherwise layer_name), in file order and without doubles.
+    /// </summary>
+    public IReadOnlyList<string> LayerNames()
+    {
+        var key = IsGeneric ? "msp_config_generic_name" : "layer_name";
+        var names = new List<string>();
+        if (Document.GetObject("datamodel")?.Get("meta") is JArray meta)
+            foreach (var layer in meta.Items)
+                if (layer is JObject o && o.GetString(key) is { Length: > 0 } name && !names.Contains(name)) names.Add(name);
+        return names;
+    }
     public bool Dirty => _pos != _savedPos;
     public bool CanUndo => _pos > 0;
     public bool CanRedo => _pos < _stack.Count;
