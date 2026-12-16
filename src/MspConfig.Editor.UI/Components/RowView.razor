@@ -88,6 +88,13 @@
                     <button disabled="@(_la.Index >= _la.Count - 1)" @onclick="() => MoveItem(1)">Move down</button>
                     <button @onclick="RemoveItem">@(IsLayers ? "Remove layer" : "Remove item")</button>
                 }
+                @if (Editable || (Service.CanEdit && Path != null && !IsLeaf))
+                {
+                    @foreach (var f in MissingFields)
+                    {
+                        <button @onclick="() => AddField(f)">Add field @f</button>
+                    }
+                }
                 @if (_la is { IsInfoList: true })
                 {
                     @if (!_adding) { <button @onclick="() => _adding = true">Add property…</button> }
@@ -183,6 +190,8 @@
     private void DuplicateItem() => Run(s => s.ListDuplicate(ParentPath, _la!.Index));
     private void RemoveItem() => Run(s => s.ListRemove(ParentPath, _la!.Index));
     private void MoveItem(int delta) => Run(s => s.ListMove(ParentPath, _la!.Index, delta));
+    private IReadOnlyList<string> MissingFields => !IsLeaf && Path != null && Service.CanEdit ? Service.Edit!.MissingFields(Path) : Array.Empty<string>();
+    private void AddField(string field) => Run(s => s.AddField(Path!, field));
     private void RemoveProperty() => Run(s => s.InfoRemove(Path!));
     private void OnAddKey(KeyboardEventArgs e) { if (e.Key == "Enter") AddProperty(); }
 

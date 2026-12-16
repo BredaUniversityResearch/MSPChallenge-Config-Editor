@@ -41,6 +41,18 @@ public sealed class FieldSchema
     public static FieldSchema Parse(string json) =>
         new(JsonReader.Parse(json).Root, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..10].ToLowerInvariant());
 
+    /// <summary>The names of the properties the schema lists for the object at a path (empty when it knows none).</summary>
+    public IReadOnlyList<string> PropertyNames(string path)
+    {
+        var node = Resolve(_root);
+        foreach (var step in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            node = node == null ? null : Resolve(Step(node, step));
+            if (node == null) return Array.Empty<string>();
+        }
+        return node!.GetObject("properties")?.Keys.ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
+    }
+
     /// <summary>The field at a path of keys in the final config ("datamodel/meta/0/layer_geotype"); null when the schema does not know it.</summary>
     public FieldInfo? Lookup(string path)
     {

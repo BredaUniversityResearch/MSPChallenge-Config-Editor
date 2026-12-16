@@ -232,4 +232,23 @@ public class ListGoldenTests
             default: return null;
         }
     }
+
+    [Fact]
+    public async Task A_field_the_schema_lists_but_the_item_lacks_can_be_added()
+    {
+        var old = ConfigOpener.Schema;
+        ConfigOpener.Schema = Core.Schema.FieldSchema.Parse("""
+        { "properties": { "datamodel": { "x-overridable": true, "properties": { "dependencies": { "type": "array",
+          "items": { "properties": { "d": { "type": "integer" }, "e": { "enum": ["a", "b"] } } } } } } } }
+        """);
+        try
+        {
+            var (_, s) = await EditTests.Open();
+            Assert.Equal(new[] { "e" }, s.MissingFields("datamodel/dependencies/0"));
+            Assert.True(s.AddField("datamodel/dependencies/0", "e").Ok);
+            Assert.Equal("""[{"d":1,"e":"a"}]""", Compact(s.Document.GetObject("datamodel")!.Get("dependencies")));
+            Assert.Empty(s.MissingFields("datamodel/dependencies/0"));
+        }
+        finally { ConfigOpener.Schema = old; }
+    }
 }

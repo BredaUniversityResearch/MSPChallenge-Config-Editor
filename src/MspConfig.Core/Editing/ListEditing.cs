@@ -1,3 +1,5 @@
+using MspConfig.Core.Documents;
+using MspConfig.Core.Schema;
 using MspConfig.Core.Json;
 using MspConfig.Core.Merge;
 
@@ -283,5 +285,45 @@ public sealed partial class EditSession
         if (arr == null || at < 0) return EditResult.Fail("The property was not found.");
         arr.Items.RemoveAt(at);
         return CommitInfo(arr, false, infoSteps, "Remove property " + name);
+    }
+
+    // ---- fields the object does not have yet ------------------------------------------------------------------
+
+    /// <summary>The schema fields of the object at this path that it does not hold yet (and that may be set here).</summary>
+    public IReadOnlyList<string> MissingFields(string objectPath)
+    {
+        if (ConfigOpener.Schema is not { } schema || Find(objectPath) is not { } node) return Array.Empty<string>();
+        if (node.Children == null && node.Value is not JObject) return Array.Empty<string>();
+        var steps = Steps(objectPath);
+        if (steps.Length == 0 || steps[0] == "metadata" || Classify(steps, out var why) is var k && why != null) return Array.Empty<string>();
+        if (k == EditKind.Info && steps.Length != 5) return Array.Empty<string>();
+        var have = ViewTree.Rows(node).Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
+        return schema.PropertyNames(objectPath)
+            .Where(n => !have.Contains(n) && !n.StartsWith("//", StringComparison.Ordinal))
+            .Where(n => IsGeneric || schema.Lookup(objectPath + "/" + n) is { } f && (f.Overridable || f.OverridableForced))
+            .ToList();
+    }
+
+    /// <summary>Adds a field the object does not hold yet, with a starting value that fits the schema.</summary>
+    public EditResult AddField(string objectPath, string field)
+    {
+        if (!MissingFields(objectPath).Contains(field)) return EditResult.Fail("This field cannot be added here.");
+        var info = ConfigOpener.Schema!.Lookup(objectPath + "/" + field);
+        var value = StartValue(info);
+        var steps = Steps(objectPath).Append(field).ToArray();
+        var kind = Classify(steps, out _);
+        if (kind == EditKind.Info) return InfoSet(steps, value);
+        if (kind == EditKind.List) return ListSetValue(steps, value);
+        return Run(new CommandBuilder(Document, Pool).Put(steps, value, "Add " + string.Join("/", steps), string.Join("/", steps)));
+    }
+
+    private static JNode StartValue(FieldInfo? f)
+    {
+        if (f?.Enum is { Count: > 0 } e) return e[0].DeepClone();
+        if (f == null) return new JString("");
+        if (f.Types.Contains("boolean")) return new JBool(false);
+        if (f.Types.Contains("integer") || f.Types.Contains("number"))
+            return new JNumber((f.Minimum ?? 0).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+        return new JString("");
     }
 }
