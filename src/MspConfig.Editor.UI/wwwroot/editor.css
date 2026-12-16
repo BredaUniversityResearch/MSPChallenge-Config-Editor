@@ -108,6 +108,7 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 .inline-edit { flex: 1; min-width: 40px; height: 16px; font: inherit; font-size: 12px; padding: 0 4px; border: 1px solid #c3cad4; border-radius: 3px; background: #fff; }
 .inline-edit.bad { border-color: #a31515; background: #fde6e6; }
 .inline-check { margin: 0; }
+.arrow ~ .burger { margin-left: 0; }
 .burger { margin-left: auto; border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; color: #4a5568; visibility: hidden; }
 .row:hover .burger, .row.selected .burger { visibility: visible; }
 .menu-backdrop { position: fixed; inset: 0; z-index: 90; }
@@ -130,3 +131,7 @@ tr.error .sev { background: #fde6e6; color: #a31515; } tr.warning .sev { backgro
 
 /* a folded column is hidden, but a burger that sets visibility itself would still show (a selected row) */
 .col.folded:not(.open):not(:hover) .burger { visibility: hidden; }
+
+/* the burger is always the last item of a row (right aligned), the open arrow comes just before it */
+.row .arrow { order: 98; }
+.row .burger { order: 99; flex: none; width: 20px; text-align: center; padding: 0; }
