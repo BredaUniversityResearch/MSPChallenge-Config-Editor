@@ -95,6 +95,9 @@
         Schema.Changed += OnSchemaChanged;
         Service.Changed += OnChanged;
         await LoadServerRootsAsync();
+        try { _fsa = await FileSystemAccessStore.IsSupportedAsync(Js); } catch (Exception) { _fsa = false; }
+        // here and not after the first render: that one can run while the awaits above are still pending
+        await RestoreAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool first)
@@ -102,7 +105,6 @@
         if (!first) return;
         _fsa = await FileSystemAccessStore.IsSupportedAsync(Js);
         StateHasChanged();
-        await RestoreAsync();
     }
 
     private async Task LoadServerRootsAsync()
