@@ -15,7 +15,7 @@
   metadata stamped (`date_modified`, `editor_version`, `data_model_hash`, `errors`); written atomically; read back and
   compared (`VerificationFailed`); the file entry gets the new modified time.
 
-Not yet: lists, info properties, editing a generic (impact check), templates and the Scriban file (M4c); UI (M4b).
+Not yet: lists, info properties, editing a generic (impact check), the Scriban files of generics and regions, written on save (M4c-3, design 8B); UI (M4b).
 
 ## M4b: the UI
 
@@ -52,7 +52,7 @@ Not yet: lists, info properties, editing a generic (impact check), templates and
 
 ## M4c-2: editing a generic
 
-- A **generic without parent** gets an edit session like a region (a generic with a parent, and a template, stay read only). Its pool
+- A **generic without parent** gets an edit session like a region (a generic with a parent, a complete config and a template stay read only). Its pool
   is empty, so every value is its own: values are written as typed, there is no *Reset*, and lists (also the layer info properties
   and the SEL layer references) are plain lists: add, duplicate, move, remove. Same inline inputs, schema controls and undo/redo.
 - **Impact check.** The save panel of a generic merges every region that uses it with the old and the new generic and lists, per
