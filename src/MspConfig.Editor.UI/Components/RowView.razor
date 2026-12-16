@@ -94,6 +94,7 @@
                     @if (Row.Origin != Origin.Generic && !Service.Edit!.IsGeneric) { <button @onclick="ResetValue">@(_inList ? "Reset list to generic" : "Reset to generic")</button> }
                     @if (!_inList) { <button @onclick="SetNone">Set NULL</button> }
                 }
+                @if (Service.CanJumpToGeneric && Path != null) { <button @onclick="JumpToGeneric">Go to generic field</button> }
                 @if (IsLeaf)
                 {
                     <button @onclick="CopyValue">Copy value</button>
@@ -271,6 +272,12 @@
     private void OnBool(ChangeEventArgs e) => Run(s => s.Set(Path!, new JBool(e.Value is true)));
     private void ResetValue() => Run(s => _inList ? s.ResetList(Path!) : s.Reset(Path!));
     private void SetNone() => Run(s => s.SetNone(Path!));
+
+    private async Task JumpToGeneric()
+    {
+        _menu = false;
+        _error = await Service.JumpToGenericAsync(Path!);
+    }
 
     private async Task CopyValue()
     {

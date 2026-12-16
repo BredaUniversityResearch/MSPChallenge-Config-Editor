@@ -189,6 +189,36 @@ public sealed class WorkspaceService
         _pendingPath = path;
     }
 
+    /// <summary>True when the open config is a region with a generic parent to jump to.</summary>
+    public bool CanJumpToGeneric => Current is { Kind: ConfigKind.Region, Chain.Count: > 0 } && SelectedWorkspace != null;
+
+    /// <summary>
+    /// Opens the direct generic of the open region at the field of <paramref name="viewPath"/> (layers are matched by
+    /// msp_config_generic_name). Returns an error text, or null when it went there.
+    /// </summary>
+    public async Task<string?> JumpToGenericAsync(string viewPath)
+    {
+        if (Current is not { Kind: ConfigKind.Region, Chain.Count: > 0 } cur || SelectedWorkspace is not { } w) return "There is no generic config.";
+        var paths = w.Set.PathsOf(cur.Chain[^1]);
+        if (paths.Count != 1 || w.Set.Find(paths[0]) is not { } entry) return "The generic config \"" + cur.Chain[^1] + "\" is not found (or not unique).";
+        var path = viewPath;
+        var parts = viewPath.Split('/');
+        if (parts.Length >= 3 && parts[0] == "datamodel" && parts[1] == "meta" && int.TryParse(parts[2], out var i))
+        {
+            var mine = (cur.Document.GetObject("datamodel")?.Get("meta") as JArray)?.Items.ElementAtOrDefault(i) as JObject;
+            var name = mine?.GetString("msp_config_generic_name");
+            if (string.IsNullOrEmpty(name)) return "This layer is not in the generic config.";
+            var (doc, _) = await w.Set.LoadWithParentsAsync(entry.Path);
+            var meta = doc.GetObject("datamodel")?.Get("meta") as JArray;
+            var at = meta?.Items.FindIndex(l => l is JObject o && o.GetString("msp_config_generic_name") == name) ?? -1;
+            if (at < 0) return "The layer \"" + name + "\" is not in the generic config.";
+            parts[2] = at.ToString();
+            path = string.Join('/', parts);
+        }
+        SelectAt(w, entry, path);
+        return null;
+    }
+
     public void Select(Workspace w, FileEntry? file)
     {
         if (Guard(w, file, null)) return;
