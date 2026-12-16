@@ -18,6 +18,8 @@ public sealed class Workspace(IConfigStore store, string label)
     /// <summary>Checks that are still running, per generic file path.</summary>
     public Dictionary<string, Task<OverrideIndex>> OverrideBuilds { get; } = new(StringComparer.Ordinal);
     public TreeNode? Tree { get; internal set; }
+    /// <summary>Completes when every file is classified.</summary>
+    public Task Classifying { get; internal set; } = Task.CompletedTask;
     public bool Scanning { get; internal set; } = true;
     public int Done { get; internal set; }
     public int Total { get; internal set; }
@@ -472,7 +474,15 @@ public sealed class WorkspaceService
             Changed?.Invoke();
             return;
         }
-        _ = ClassifyInBackgroundAsync(w);
+        w.Classifying = ClassifyInBackgroundAsync(w);
+    }
+
+    /// <summary>Selects a file at a path once the folder is classified (a file may need its parents classified).</summary>
+    public async Task RestoreAsync(Workspace w, string? file, string at)
+    {
+        await w.Classifying;
+        if (!_all.Contains(w)) return;
+        if (file != null && w.Set.Find(file) is { } f) SelectAt(w, f, at);
     }
 
     private async Task ClassifyInBackgroundAsync(Workspace w)

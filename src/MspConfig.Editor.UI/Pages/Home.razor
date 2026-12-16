@@ -4,6 +4,7 @@
 @inject IJSRuntime Js
 @inject HttpClient Http
 @inject SchemaService Schema
+@inject NavigationManager Nav
 
 <NavSync />
 <div class="app">
@@ -36,6 +37,10 @@
             @if (_fsa)
             {
                 <button @onclick="OpenBrowserFolderAsync">Open folder…</button>
+                @if (_resume != null)
+                {
+                    <button @onclick="ResumeAsync" title="The browser asks for access to the folder of your last visit">Reopen @_resume.Value.Store.Name</button>
+                }
             }
             else
             {
@@ -67,8 +72,26 @@
     private void ToggleSide() => _sideOpen = !_sideOpen;
     private string? _serverMessage, _pickMessage;
 
+    private sealed record Last(string? Ws, string? File, string? At);
+    private const string LastKey = "msp-config-editor-last";
+    private Last? _target;
+    private (MspConfig.Editor.UI.Services.FileSystemAccessStore Store, Last? Target)? _resume;
+
     protected override async Task OnInitializedAsync()
     {
+        // what to come back to: the address bar (a reload keeps it), else the last visit; read before anything else
+        // can change the address
+        var q = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        _target = q["ws"] != null ? new Last(q["ws"], q["file"], q["at"]) : null;
+        if (_target == null)
+        {
+            try
+            {
+                var json = await Js.InvokeAsync<string?>("localStorage.getItem", LastKey);
+                if (json != null) _target = System.Text.Json.JsonSerializer.Deserialize<Last>(json, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+            }
+            catch (Exception) { /* no storage: nothing to restore */ }
+        }
         Schema.Changed += OnSchemaChanged;
         Service.Changed += OnChanged;
         await LoadServerRootsAsync();
@@ -79,6 +102,7 @@
         if (!first) return;
         _fsa = await FileSystemAccessStore.IsSupportedAsync(Js);
         StateHasChanged();
+        await RestoreAsync();
     }
 
     private async Task LoadServerRootsAsync()
@@ -107,12 +131,68 @@
         try
         {
             var store = await FileSystemAccessStore.PickAsync(Js);
-            if (store != null) await Service.OpenAsync(store, "browser: " + store.Name);
+            if (store != null)
+            {
+                await store.RememberAsync();
+                await Service.OpenAsync(store, "browser: " + store.Name);
+            }
         }
         catch (Exception e) { _pickMessage = e.Message; }
     }
 
-    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+    private async Task RestoreAsync()
+    {
+        var t = _target;
+        _target = null;
+        if (t?.Ws is not { } label || Service.Workspaces.Count > 0) return;
+        try
+        {
+            if (label.StartsWith("server: ", StringComparison.Ordinal))
+            {
+                if (_serverRoots.FirstOrDefault(r => "server: " + r.Name == label) is not { } root) return;
+                await OpenServerAsync(root);
+            }
+            else if (_fsa && label.StartsWith("browser: ", StringComparison.Ordinal))
+            {
+                if (await FileSystemAccessStore.RecallAsync(Js) is not { } r || "browser: " + r.Store.Name != label) return;
+                if (!r.Granted) { _resume = (r.Store, t); StateHasChanged(); return; }
+                await Service.OpenAsync(r.Store, label);
+            }
+            else return;
+            if (Service.Workspaces.FirstOrDefault(w => w.Label == label) is { } w) await Service.RestoreAsync(w, t.File, t.At ?? "");
+        }
+        catch (Exception e) { _pickMessage = "Could not restore the last folder: " + e.Message; }
+    }
+
+    private async Task ResumeAsync()
+    {
+        if (_resume is not { } r) return;
+        _pickMessage = null;
+        try
+        {
+            if (!await r.Store.GrantAsync()) { _pickMessage = "The browser did not give access to " + r.Store.Name + "."; return; }
+            _resume = null;
+            var label = "browser: " + r.Store.Name;
+            await Service.OpenAsync(r.Store, label);
+            if (Service.Workspaces.FirstOrDefault(w => w.Label == label) is { } w) await Service.RestoreAsync(w, r.Target?.File, r.Target?.At ?? "");
+        }
+        catch (Exception e) { _pickMessage = e.Message; }
+    }
+
+    // remembers where you are for the next visit (the address bar only helps within this one)
+    private string? _lastSaved;
+    private async Task RememberAsync()
+    {
+        if (Service.SelectedWorkspace is not { } w) return;
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            new Last(w.Label, Service.SelectedFile?.Path, Service.Columns?.CurrentPath() ?? ""),
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        if (json == _lastSaved) return;
+        _lastSaved = json;
+        try { await Js.InvokeVoidAsync("localStorage.setItem", LastKey, json); } catch (Exception) { }
+    }
+
+    private void OnChanged() { _ = RememberAsync(); _ = InvokeAsync(StateHasChanged); }
 
     // new field hints: redraw the open columns too
     private void OnSchemaChanged() { Service.NotifyChanged(); _ = InvokeAsync(StateHasChanged); }

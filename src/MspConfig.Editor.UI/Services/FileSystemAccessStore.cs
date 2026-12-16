@@ -37,6 +37,22 @@ public sealed class FileSystemAccessStore : IConfigStore
         return p == null ? null : new FileSystemAccessStore(m, p.Id, p.Name);
     }
 
+    private sealed record Recalled(string Id, string Name, bool Granted);
+
+    /// <summary>The folder of the last visit (the handle is kept in the browser), with whether it can be used without a click.</summary>
+    public static async Task<(FileSystemAccessStore Store, bool Granted)?> RecallAsync(IJSRuntime js)
+    {
+        var m = await js.InvokeAsync<IJSObjectReference>("import", "./_content/MspConfig.Editor.UI/fsa.js");
+        var r = await m.InvokeAsync<Recalled?>("recallFolder");
+        return r == null ? null : (new FileSystemAccessStore(m, r.Id, r.Name), r.Granted);
+    }
+
+    /// <summary>Asks the browser for access to a recalled folder (needs a user click).</summary>
+    public Task<bool> GrantAsync() => _js.InvokeAsync<bool>("grant", _id).AsTask();
+
+    /// <summary>Keeps this folder for the next visit.</summary>
+    public Task RememberAsync() => _js.InvokeVoidAsync("rememberFolder", _id).AsTask();
+
     public async Task<IReadOnlyList<FileInfoEntry>> ListAsync(CancellationToken ct = default) =>
         (await _js.InvokeAsync<List<JsEntry>>("list", ct, _id)).Select(e => new FileInfoEntry(e.Path, e.Size, e.LastModified))
         .OrderBy(e => e.Path, StringComparer.Ordinal).ToList();
