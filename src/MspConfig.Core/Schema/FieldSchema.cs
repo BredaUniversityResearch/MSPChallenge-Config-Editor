@@ -15,7 +15,7 @@ namespace MspConfig.Core.Schema;
 public sealed record FieldInfo(
     IReadOnlyList<string> Types, IReadOnlyList<JNode>? Enum, string? Format, string? Pattern,
     double? Minimum, double? Maximum, string? Widget, string? Description,
-    IReadOnlyList<string>? EnumLabels = null, string? Reference = null, string? OptionsFile = null, string? UiLabel = null,
+    IReadOnlyList<string>? EnumLabels = null, string? Reference = null, string? OptionsFile = null, string? UiLabel = null, string? ItemLabel = null,
     bool Overridable = false, bool OverridableForced = false)
 {
     public bool IsInteger => Types.Contains("integer");
@@ -63,7 +63,7 @@ public sealed class FieldSchema
     /// x-ui-section / x-ui-after on its properties and x-ui-sections on the object (like SQL "ALTER TABLE ... AFTER"):
     /// sections in the listed order (unlisted ones after, alphabetically), unsectioned fields first, within a section the
     /// fields without a valid "after" alphabetically, each followed by the fields placed after it. A field with
-    /// x-ui-after but no section takes the section of its anchor. Keys the schema does not know come with the
+    /// x-ui-after but no section takes the section of its anchor; x-ui-first puts a field at the head of its section. Keys the schema does not know come with the
     /// unsectioned fields. Without any x-ui keyword on the object the order of <paramref name="keys"/> is kept.
     /// </summary>
     public IReadOnlyList<(string Key, string? Section)> Layout(string parentPath, IReadOnlyList<string> keys)
@@ -76,7 +76,7 @@ public sealed class FieldSchema
         }
         var props = node?.GetObject("properties");
         var listed = node?.GetArray("x-ui-sections")?.Items.OfType<JString>().Select(x => x.Value).ToList() ?? new List<string>();
-        bool any = props != null && props.Items.Any(p => p.Value is JObject o && (o.Get("x-ui-section") != null || o.Get("x-ui-after") != null));
+        bool any = props != null && props.Items.Any(p => p.Value is JObject o && (o.Get("x-ui-section") != null || o.Get("x-ui-after") != null || o.Get("x-ui-first") != null));
         if (!any && listed.Count == 0) return keys.Select(k => (k, (string?)null)).ToList();
 
         string? SectionOfKey(string k, int hops = 0)
@@ -104,7 +104,9 @@ public sealed class FieldSchema
                 if (present.Contains(k)) result.Add((k, sec));
                 foreach (var c in inSec.Where(c => AfterOf(c) == k).OrderBy(c => c, StringComparer.OrdinalIgnoreCase)) Place(c);
             }
-            foreach (var r in inSec.Where(k => AfterOf(k) == null).OrderBy(k => k, StringComparer.OrdinalIgnoreCase)) Place(r);
+            // x-ui-first fields head the section, then the other fields without an anchor
+            bool First(string k) => props?.Get(k) is JObject o && o.Get("x-ui-first") is JBool { Value: true };
+            foreach (var r in inSec.Where(k => AfterOf(k) == null).OrderBy(k => First(k) ? 0 : 1).ThenBy(k => k, StringComparer.OrdinalIgnoreCase)) Place(r);
             // a cycle of "after" fields has no root: keep them, alphabetically
             foreach (var r in inSec.Where(k => !placed.Contains(k)).OrderBy(k => k, StringComparer.OrdinalIgnoreCase)) Place(r);
         }
@@ -161,7 +163,7 @@ public sealed class FieldSchema
             types, values, n.GetString("x-format") ?? n.GetString("format"), n.GetString("pattern"),
             min, max, n.GetString("x-ui-widget"), n.GetString("description") ?? n.GetString("title"),
             n.GetArray("x-enum-labels")?.Items.OfType<JString>().Select(x => x.Value).ToList(),
-            n.GetString("x-reference"), n.GetString("x-options-file") ?? ItemsString(n, "x-options-file"), n.GetString("x-ui-label")); 
+            n.GetString("x-reference"), n.GetString("x-options-file") ?? ItemsString(n, "x-options-file"), n.GetString("x-ui-label"), n.GetString("x-ui-item-label")); 
     }
 
     private JObject? ItemsOf(JObject n) => Resolve(n.Get("items") as JObject);

@@ -32,6 +32,8 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
 - `x-ui-section`: the section of a field; a title is shown above the first row of each section.
 - `x-ui-after`: the sibling field this one is placed after (like SQL AFTER); without it, alphabetical within the section.
   A field with only `x-ui-after` takes the section of that field.
+- `x-ui-first: true`: the field heads its section (before the alphabetical fields); chain others to it with `x-ui-after`.
+- `x-ui-item-label`: on a list/object, the field of each item shown after its key in the list ("0  Bergen").
 - `x-ui-sections` (on the object): section order; unlisted sections follow alphabetically, unsectioned fields come first.
 - Objects without any `x-ui-*` keyword keep their document order.
 - `type: integer`: text input rejects non-integers.

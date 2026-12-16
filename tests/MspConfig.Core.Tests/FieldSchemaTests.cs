@@ -149,4 +149,15 @@ public class FieldSchemaTests
         Assert.Equal("Nice name", s.Lookup("a")!.UiLabel);
         Assert.Null(s.Lookup("b")!.UiLabel);
     }
+
+    [Fact]
+    public void X_ui_first_heads_the_section_and_the_item_label_is_read()
+    {
+        var s = FieldSchema.Parse("""
+        { "properties": { "o": { "type": "array", "x-ui-item-label": "n", "items": { "properties": {
+            "a": {}, "id": { "x-ui-first": true }, "name": { "x-ui-after": "id" }, "z": {} } } } } }
+        """);
+        Assert.Equal("n", s.Lookup("o")!.ItemLabel);
+        Assert.Equal(new[] { "id", "name", "a", "z" }, s.Layout("o/0", new[] { "z", "a", "name", "id" }).Select(x => x.Key));
+    }
 }

@@ -5,7 +5,7 @@
 @if (PendingGen != null) { <div class="menu-backdrop" @onclick="Service.DiscardGenericEdit"></div> }
 @if (_field?.UiLabel is { } uiLabel) { <div class="ui-label">@uiLabel</div> }
 <div class="row @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Full">
-    <span class="cap">@ViewTree.Caption(Row)</span>
+    <span class="cap">@ViewTree.Caption(Row, ItemLabelKey)</span>
     @if (OverrideCount > 0)
     {
         <span class="chip c-overrides @(CanShowRegions ? "click" : "")" title="@OverrideCount region value(s) replace the generic here or below@(CanShowRegions ? " (click to list the regions)" : "")"
@@ -143,6 +143,7 @@
     private ListActions? _la;
     private bool _inList, _adding;
     private string _newName = "";
+    private string? ItemLabelKey => Path is { } p && p.Contains('/') ? Schema.Lookup(ParentPath)?.ItemLabel : null;
     private string ParentPath => Path![..Path!.LastIndexOf('/')];
     private enum Ctl { Text, Bool, Select, Flag, Color }
     private static readonly Regex IntegerRx = new(@"^-?(0|[1-9]\d*)$", RegexOptions.Compiled);

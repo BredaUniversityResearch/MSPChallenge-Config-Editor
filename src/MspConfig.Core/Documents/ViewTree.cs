@@ -40,8 +40,14 @@ public static class ViewTree
     };
 
     /// <summary>A short caption for a row: the layer name, property name, ... of an object, else the key.</summary>
-    public static string Caption(ViewNode n)
+    public static string Caption(ViewNode n, string? labelKey = null)
     {
+        // the field the schema names for the items of this list (x-ui-item-label), then the general guesses
+        if (labelKey != null && n.Value is JObject lo && lo.Get(labelKey) is { } lv and (JString or JNumber))
+        {
+            var t = lv is JString ls ? ls.Value : ((JNumber)lv).Raw;
+            if (t.Length > 0) return n.Key + "  " + t;
+        }
         if (n.Value is JObject o)
             foreach (var k in CaptionKeys)
                 if (o.Get(k) is JString s && s.Value.Length > 0) return n.Key + "  " + s.Value;

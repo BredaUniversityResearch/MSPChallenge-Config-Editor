@@ -97,7 +97,7 @@
         // "only changed": drop what comes unchanged from the generic
         Visible = HideGeneric && ShowLabels ? normal.Where(r => !Unchanged(r)).ToList() : normal;
         var f = Column.Filter.Trim();
-        if (f.Length > 0) Visible = Visible.Where(r => ViewTree.Caption(r).Contains(f, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (f.Length > 0) Visible = Visible.Where(r => ViewTree.Caption(r, Schema.Lookup(Column.Prefix)?.ItemLabel).Contains(f, StringComparison.OrdinalIgnoreCase)).ToList();
         Hidden = normal.Count - Visible.Count;
     }
 

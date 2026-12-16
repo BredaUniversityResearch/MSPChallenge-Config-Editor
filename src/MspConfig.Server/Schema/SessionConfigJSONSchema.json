@@ -53,17 +53,21 @@
                   },
                   "startlayer": {
                     "type": "string",
-                    "x-reference": "layer"
+                    "x-reference": "layer",
+                    "x-ui-first": true
                   },
                   "starttype": {
-                    "type": ["string", "null"]
+                    "type": ["string", "null"],
+                    "x-ui-after": "startlayer"
                   },
                   "endlayer": {
                     "type": "string",
-                    "x-reference": "layer"
+                    "x-reference": "layer",
+                    "x-ui-after": "starttype"
                   },
                   "endtype": {
-                    "type": ["string", "null"]
+                    "type": ["string", "null"],
+                    "x-ui-after": "endlayer"
                   },
                   "sort": {
                     "type": "string",
@@ -90,14 +94,16 @@
             "type": "object",
             "properties": {
               "plan_id": {
-                "type": "number"
+                "type": "number",
+                "x-ui-first": true
               },
               "plan_country_id": {
                 "type": "number",
                 "x-ui-label": "Country ID"
               },
               "plan_name": {
-                "type": "string"
+                "type": "string",
+                "x-ui-after": "plan_id"
               },
               "plan_gametime": {
                 "type": "number",
@@ -118,7 +124,8 @@
                     "pattern": "^(0|1),(0|1),(0|1)$"
                   }
                 ],
-                "x-ui-label": "Plan Types"
+                "x-ui-label": "Plan Types",
+                "x-ui-after": "plan_name"
               },
               "plan_alters_energy_distribution": {
                 "type": "number",
@@ -130,14 +137,18 @@
                   "type": "object",
                   "properties": {
                     "layer_id": {
-                      "type": "number"
+                      "type": "number",
+                      "x-ui-first": true
                     },
                     "name": {
                       "type": "string",
-                      "x-ui-label": "Layer Name"
+                      "x-ui-label": "Layer Name",
+                      "x-ui-after": "layer_id",
+                      "x-reference": "layer"
                     },
                     "layer_editing_type": {
-                      "type": "string"
+                      "type": "string",
+                      "x-ui-after": "name"
                     },
                     "geometry": {
                       "type": "array",
@@ -334,7 +345,8 @@
                                 "active"
                               ]
                             },
-                            "x-ui-label": "Energy"
+                            "x-ui-label": "Energy",
+                            "x-ui-item-label": "maxcapacity"
                           }
                         },
                         "required": [
@@ -345,7 +357,8 @@
                           "type",
                           "base_geometry_info"
                         ]
-                      }
+                      },
+                      "x-ui-item-label": "geometry_id"
                     },
                     "warnings": {
                       "type": "array",
@@ -390,7 +403,8 @@
                           "geometry_mspid",
                           "base_geometry_info"
                         ]
-                      }
+                      },
+                      "x-ui-item-label": "geometry_id"
                     }
                   },
                   "required": [
@@ -401,7 +415,8 @@
                     "warnings",
                     "deleted"
                   ]
-                }
+                },
+                "x-ui-item-label": "name"
               },
               "grids": {
                 "type": "array",
@@ -409,15 +424,18 @@
                   "type": "object",
                   "properties": {
                     "grid_id": {
-                      "type": "number"
+                      "type": "number",
+                      "x-ui-first": true
                     },
                     "grid_persistent": {
                       "type": "number",
-                      "x-ui-label": "Persistent Grid ID"
+                      "x-ui-label": "Persistent Grid ID",
+                      "x-ui-after": "grid_id"
                     },
                     "name": {
                       "type": "string",
-                      "x-ui-label": "Grid Name"
+                      "x-ui-label": "Grid Name",
+                      "x-ui-after": "grid_persistent"
                     },
                     "active": {
                       "type": "number"
@@ -441,7 +459,8 @@
                           "expected"
                         ]
                       },
-                      "x-ui-label": "Energy Countries"
+                      "x-ui-label": "Energy Countries",
+                      "x-ui-item-label": "country"
                     },
                     "removed": {
                       "type": "array",
@@ -511,7 +530,8 @@
                     "removed",
                     "sockets"
                   ]
-                }
+                },
+                "x-ui-item-label": "name"
               },
               "fishing": {
                 "type": "array",
@@ -542,7 +562,8 @@
                     "text",
                     "time"
                   ]
-                }
+                },
+                "x-ui-item-label": "user_name"
               },
               "restriction_settings": {
                 "type": "array",
@@ -563,7 +584,8 @@
               "messages",
               "restriction_settings"
             ]
-          }
+          },
+          "x-ui-item-label": "plan_id"
         },
         "policy_settings": {
           "type": "object",
@@ -707,7 +729,8 @@
                       ]
                     },
                     "description": "The items that make up the main diagram, between which links can be defined.",
-                    "x-ui-label": "Items"
+                    "x-ui-label": "Items",
+                    "x-ui-item-label": "name"
                   }
                 },
                 "required": [
@@ -715,7 +738,8 @@
                   "entries"
                 ]
               },
-              "description": "Main groups to which each of the items can belong."
+              "description": "Main groups to which each of the items can belong.",
+              "x-ui-item-label": "name"
             },
             "links": {
               "type": "array",
@@ -749,7 +773,8 @@
                   "description"
                 ]
               },
-              "description": "Actual links between the items defined in the groups block."
+              "description": "Actual links between the items defined in the groups block.",
+              "x-ui-item-label": "fromId"
             }
           },
           "required": [
@@ -833,7 +858,8 @@
                 ]
               },
               "description": "Layers containing the ports used within the shipping model",
-              "x-overridable": true
+              "x-overridable": true,
+              "x-ui-item-label": "layer_name"
             },
             "port_intensity": {
               "type": "array",
@@ -869,7 +895,8 @@
                         "ship_intensity"
                       ]
                     },
-                    "description": "Amount of a specific type of ship occupying the indicated port at the given month in-game"
+                    "description": "Amount of a specific type of ship occupying the indicated port at the given month in-game",
+                    "x-ui-item-label": "ship_type_id"
                   }
                 },
                 "required": [
@@ -877,7 +904,8 @@
                   "ship_intensity_values"
                 ]
               },
-              "description": "Predefined intensity levels of all ship types at the defined ports for the different moments in time"
+              "description": "Predefined intensity levels of all ship types at the defined ports for the different moments in time",
+              "x-ui-item-label": "port_id"
             },
             "maintenance_destinations": {
               "type": "object",
@@ -951,7 +979,8 @@
                   "start_time"
                 ]
               },
-              "description": "Percentage based intensity from one to another port, distinguishing ship type,  "
+              "description": "Percentage based intensity from one to another port, distinguishing ship type,  ",
+              "x-ui-item-label": "source_port_id"
             },
             "restriction_layer_exceptions": {
               "type": "array",
@@ -1003,7 +1032,8 @@
                 ]
               },
               "description": "Settings for restricted layers where specific ship types are allowed to move through",
-              "x-overridable": true
+              "x-overridable": true,
+              "x-ui-item-label": "layer_name"
             },
             "output_configuration": {
               "type": "object",
@@ -1093,7 +1123,8 @@
                         "output"
                       ]
                     },
-                    "description": "Range of strengths at which the heatmap is shown, linear interpolation between the ranges is used to create a fluent map"
+                    "description": "Range of strengths at which the heatmap is shown, linear interpolation between the ranges is used to create a fluent map",
+                    "x-ui-item-label": "input"
                   }
                 },
                 "required": [
@@ -1105,7 +1136,8 @@
                 ]
               },
               "description": "Settings for the shipping intensity raster file exported by SEL",
-              "x-overridable-forced": true
+              "x-overridable-forced": true,
+              "x-ui-item-label": "layer_name"
             },
             "heatmap_bleed_config": {
               "type": "object",
@@ -1178,7 +1210,8 @@
                 ]
               },
               "description": "All ship types available within the shipping model",
-              "x-overridable": true
+              "x-overridable": true,
+              "x-ui-item-label": "ship_type_name"
             },
             "layer_type_ship_type_mapping": {
               "type": "array",
@@ -1203,7 +1236,8 @@
                   "ship_type_ids"
                 ]
               },
-              "x-overridable": true
+              "x-overridable": true,
+              "x-ui-item-label": "layer_type"
             },
             "shipping_kpi_config": {
               "type": "array",
@@ -1259,7 +1293,8 @@
                         "unit",
                         "valueDependentCountry"
                       ]
-                    }
+                    },
+                    "x-ui-item-label": "valueName"
                   }
                 },
                 "required": [
@@ -1270,7 +1305,8 @@
                 ]
               },
               "x-overridable-forced": true,
-              "x-ui-label": "KPI Configuration"
+              "x-ui-label": "KPI Configuration",
+              "x-ui-item-label": "categoryName"
             }
           },
           "required": [
@@ -1410,7 +1446,8 @@
                       ]
                     },
                     "description": "Layers impacting the specified pressure",
-                    "x-ui-label": "Pressure Layers"
+                    "x-ui-label": "Pressure Layers",
+                    "x-ui-item-label": "name"
                   }
                 },
                 "required": [
@@ -1418,7 +1455,8 @@
                   "layers"
                 ]
               },
-              "description": "Pressures associated to the ecological model impacting the environment"
+              "description": "Pressures associated to the ecological model impacting the environment",
+              "x-ui-item-label": "name"
             },
             "fishing": {
               "type": "array",
@@ -1462,7 +1500,8 @@
                   "policy_filters"
                 ]
               },
-              "description": "Distribution of fishing for varying fishing types in the seabasin"
+              "description": "Distribution of fishing for varying fishing types in the seabasin",
+              "x-ui-item-label": "name"
             },
             "outcomes": {
               "type": "array",
@@ -1485,7 +1524,8 @@
                   "subcategory"
                 ]
               },
-              "description": "Settings for outcomes of MEL / Ecopath with Ecosim fed into the game"
+              "description": "Settings for outcomes of MEL / Ecopath with Ecosim fed into the game",
+              "x-ui-item-label": "name"
             },
             "ecologyCategories": {
               "type": "array",
@@ -1539,7 +1579,8 @@
                       ]
                     },
                     "description": "Values associated to the category",
-                    "x-ui-label": "Category Values"
+                    "x-ui-label": "Category Values",
+                    "x-ui-item-label": "valueName"
                   }
                 },
                 "required": [
@@ -1549,7 +1590,8 @@
                 ]
               },
               "description": "Settings for the visualization of ecology categories and values of MEL inside the KPI graphs",
-              "x-overridable": true
+              "x-overridable": true,
+              "x-ui-item-label": "categoryName"
             },
             "eco": {
               "type": "array",
@@ -1594,7 +1636,8 @@
                 ]
               },
               "description": "Pressures to which ecological fishing can be applied to",
-              "x-ui-label": "Ecological Fishing Pressures"
+              "x-ui-label": "Ecological Fishing Pressures",
+              "x-ui-item-label": "name"
             }
           },
           "required": [
@@ -1662,14 +1705,16 @@
                 "description": "The category this layer is part of",
                 "x-overridable-forced": true,
                 "x-ui-section": "General Settings",
-                "x-ui-after": "layer_short"
+                "x-ui-after": "layer_short",
+                "enum": ["activities", "ecology", "management"]
               },
               "layer_subcategory": {
                 "type": "string",
                 "description": "The sub-category this layer is part of",
                 "x-overridable-forced": true,
                 "x-ui-section": "General Settings",
-                "x-ui-after": "layer_category"
+                "x-ui-after": "layer_category",
+                "enum": ["aquaculture", "biodiversity_indicator", "birds_&_mammals", "cables_&_pipelines", "energy", "environmental_conditions", "fish", "fishing", "governance", "macrobenthos", "mining_&_aggregate_extraction", "other", "pressure", "protected_areas", "recreational", "sensitive_areas", "shipping", "turtles_&_octopuses"]
               },
               "layer_download_from_geoserver": {
                 "type": "number",
@@ -1882,7 +1927,8 @@
                 },
                 "x-overridable-forced": true,
                 "x-ui-section": "States",
-                "x-ui-label": "States"
+                "x-ui-label": "States",
+                "x-ui-item-label": "state"
               },
               "layer_editing_type": {
                 "type": "string",
@@ -2110,7 +2156,8 @@
                 },
                 "x-overridable-forced": true,
                 "x-ui-section": "Editing Types",
-                "x-ui-after": "layer_property_as_type"
+                "x-ui-after": "layer_property_as_type",
+                "x-ui-item-label": "displayName"
               },
               "layer_info_properties": {
                 "type": ["array", "null"],
@@ -2119,7 +2166,8 @@
                   "properties": {
                     "property_name": {
                       "type": "string",
-                      "x-ui-label": "Name"
+                      "x-ui-label": "Name",
+                      "x-ui-first": true
                     },
                     "enabled": {
                       "type": "number",
@@ -2163,7 +2211,8 @@
                     },
                     "policy_type": {
                       "type": "string",
-                      "enum": ["None", "energy", "fishing", "shipping", "buffer_zone", "seasonal_closure", "eco_gear", "multi_use_platform"]
+                      "enum": ["energy", "fishing", "shipping", "buffer_zone", "seasonal_closure", "eco_gear", "multi_use_platform"],
+                      "description": "Optional: the policy this layer property belongs to"
                     }
                   },
                   "required": [
@@ -2182,7 +2231,8 @@
                 "x-overridable": true,
                 "x-ui-section": "Editing Types",
                 "x-ui-after": "layer_type",
-                "x-ui-label": "Info Properties"
+                "x-ui-label": "Info Properties",
+                "x-ui-item-label": "property_name"
               },
               "layer_tags": {
                 "type": "array",
@@ -2221,7 +2271,8 @@
               "layer_type"
             ]
           },
-          "x-ui-label": "Layers"
+          "x-ui-label": "Layers",
+          "x-ui-item-label": "layer_name"
         },
         "expertise_definitions": {
           "type": ["array", "null"],
@@ -2248,7 +2299,8 @@
               }
             }
           },
-          "x-ui-label": "Expertise"
+          "x-ui-label": "Expertise",
+          "x-ui-item-label": "name"
         },
         "objectives": {
           "type": "array",
@@ -2274,7 +2326,8 @@
               "description",
               "deadline"
             ]
-          }
+          },
+          "x-ui-item-label": "country_id"
         },
         "edition_name": {
           "type": "string"
@@ -2292,10 +2345,15 @@
           "x-options-file": "regions.txt"
         },
         "start": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2080
         },
         "end": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2080,
+          "x-ui-after": "start"
         },
         "era_total_months": {
           "type": "integer",
@@ -2317,7 +2375,8 @@
           "type": "integer"
         },
         "maxzoom": {
-          "type": "integer"
+          "type": "integer",
+          "x-ui-after": "minzoom"
         },
         "user_admin_name": {
           "type": "string",
