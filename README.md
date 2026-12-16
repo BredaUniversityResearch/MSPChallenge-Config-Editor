@@ -16,7 +16,7 @@ composer and a Bash (Git Bash, WSL, Linux). Then run `dotnet test --filter Golde
 
 ## Quick start (no source needed)
 
-`run.ps1` works on its own: it asks for the settings, writes `.editor.env` and a `docker-compose.yml` next to it and pulls the
+`run.ps1` works on its own: it asks for the settings, writes `.env` and a `docker-compose.yml` next to it and pulls the
 published image. Copy the one-liner for your system into an empty folder.
 
 On Windows (PowerShell):
@@ -33,8 +33,8 @@ sudo apt-get update ; sudo apt-get install -y wget && wget -q -N https://raw.git
 
 ## Running the editor (M2)
 
-    pwsh ./run.ps1          # asks for the settings, writes .editor.env, starts docker compose (-Reconfigure, -Build, -Rebuild = no cache, -Down)
-    # or without the script: MSP_CONFIG_DIR=/path/to/configs docker compose --env-file .editor.env up --build   (all settings: .env.example)
+    pwsh ./run.ps1          # asks for the settings, writes .env, starts docker compose (-Reconfigure, -Build, -Rebuild = no cache, -Down)
+    # or without the script: MSP_CONFIG_DIR=/path/to/configs docker compose --env-file .env up --build   (all settings: .env.example)
 
 Every sub folder of `MSP_CONFIG_DIR` is a root. See `docs/m2-folder-store.md` for the folder service, the stores, safety
 notes and the manual test list. Projects: `src/MspConfig.Core` (no I/O), `MspConfig.Stores` (directory and HTTP stores),

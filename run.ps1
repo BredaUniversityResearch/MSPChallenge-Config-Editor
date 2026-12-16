@@ -1,7 +1,7 @@
 <#
-.SYNOPSIS  Asks for the editor settings, writes .editor.env (and docker-compose.yml when it is missing) and starts the editor.
+.SYNOPSIS  Asks for the editor settings, writes .env (and docker-compose.yml when it is missing) and starts the editor.
            Works on its own: no other file is needed, the image is pulled from the MSP Challenge Docker Hub.
-.PARAMETER Reconfigure  Ask again even when .editor.env exists (current values are the defaults).
+.PARAMETER Reconfigure  Ask again even when .env exists (current values are the defaults).
 .PARAMETER NoStart      Only write the files.
 .PARAMETER Build        Build the image from the source here without asking (only with a source checkout).
 .PARAMETER Rebuild      Like -Build, but without the Docker layer cache (a full rebuild).
@@ -11,7 +11,7 @@
 param([switch]$Reconfigure, [switch]$NoStart, [switch]$Build, [switch]$Rebuild, [switch]$Down)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$envFile = Join-Path $PSScriptRoot '.editor.env'
+$envFile = Join-Path $PSScriptRoot '.env'
 $composeFile = Join-Path $PSScriptRoot 'docker-compose.yml'
 $onUnix = ($PSVersionTable.PSEdition -eq 'Core') -and ($IsLinux -or $IsMacOS)
 # under sudo the files should belong to the person who called it
@@ -20,7 +20,7 @@ $ownerGid = if ($env:SUDO_GID) { $env:SUDO_GID } elseif ($onUnix) { (id -g) } el
 
 # the compose file for a run without source: the image from Docker Hub (a checkout has its own, with a build section)
 $composeText = @'
-# Written by run.ps1. Every setting is an env var (or a line in .editor.env) with a default.
+# Written by run.ps1. Every setting is an env var (or a line in .env) with a default.
 services:
   editor:
     image: docker-hub.mspchallenge.info/cradlewebmaster/msp-challenge-config-editor:latest
@@ -36,10 +36,6 @@ services:
       # field schema: a file path inside the container (mount it) or an http(s) URL; empty = the copy built into the image
       MSP_SCHEMA: "${MSP_SCHEMA:-}"
 '@
-
-# an older run.ps1 wrote .env: take those settings over
-$oldEnv = Join-Path $PSScriptRoot '.env'
-if (-not (Test-Path $envFile) -and (Test-Path $oldEnv)) { Copy-Item $oldEnv $envFile; Write-Host "Using the settings of $oldEnv (copied to $envFile)" }
 
 # compose only reads a file called .env on its own, so ours is passed explicitly
 $envArg = if (Test-Path $envFile) { @('--env-file', $envFile) } else { @() }
