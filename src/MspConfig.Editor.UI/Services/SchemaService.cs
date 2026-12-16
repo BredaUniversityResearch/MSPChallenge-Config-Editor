@@ -49,6 +49,12 @@ public sealed class SchemaService
         _options.Clear();
         try
         {
+            var v = await http.GetFromJsonAsync<VersionInfo>("api/version");
+            MspConfig.Core.Editing.ConfigSaver.EditorVersion = v?.Version;
+        }
+        catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException) { }
+        try
+        {
             using var res = await http.GetAsync("api/schema");
             if (!res.IsSuccessStatusCode) { Current = null; Error = $"api/schema answered {(int)res.StatusCode}"; }
             else
@@ -67,3 +73,5 @@ public sealed class SchemaService
         Changed?.Invoke();
     }
 }
+
+public sealed record VersionInfo(string? Version);

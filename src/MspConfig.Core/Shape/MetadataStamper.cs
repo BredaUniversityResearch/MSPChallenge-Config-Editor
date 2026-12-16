@@ -15,12 +15,12 @@ public static class MetadataStamper
     }
 
     /// <summary>Sets date_modified, editor_version, data_model_hash and errors; config_version and the rest stay as they are.</summary>
-    public static void Stamp(JObject config, DateTime now, string editorVersion)
+    public static void Stamp(JObject config, DateTime now, string? editorVersion)
     {
         var md = config.GetObject("metadata");
         if (md == null) { md = new JObject(); config.Set("metadata", md); }
         md.Set("date_modified", new JString(now.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)));
-        md.Set("editor_version", new JString(editorVersion));
+        if (!string.IsNullOrWhiteSpace(editorVersion)) md.Set("editor_version", new JString(editorVersion));
         md.Set("data_model_hash", new JString(DataModelHash(config)));
         md.Set("errors", new JNumber("0"));
     }

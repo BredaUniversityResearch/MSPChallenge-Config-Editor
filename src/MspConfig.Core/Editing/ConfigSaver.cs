@@ -17,7 +17,8 @@ public sealed record SaveResult(SaveStatus Status, string Message, IReadOnlyList
 /// <summary>The save of one region (design 8.1): checks, pruning, metadata, atomic write, verification by re-reading.</summary>
 public static class ConfigSaver
 {
-    public const string EditorVersion = "msp-config-editor 1";
+    /// <summary>Written to metadata.editor_version on save (the image version, from the server); null keeps what the file has.</summary>
+    public static string? EditorVersion { get; set; }
 
     /// <summary>The overrides that equal the generic (or null where the generic has nothing): what the save removes.</summary>
     public static IReadOnlyList<string[]> PrunePlan(EditSession s)

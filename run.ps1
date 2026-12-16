@@ -5,10 +5,11 @@
 .PARAMETER NoStart      Only write the files.
 .PARAMETER Build        Build the image from the source here without asking (only with a source checkout).
 .PARAMETER Rebuild      Like -Build, but without the Docker layer cache (a full rebuild).
+.PARAMETER Version      Version of the image to build (default: the content of version.txt of the MSP Challenge server, dev branch).
 .PARAMETER Down         Stop the editor and exit.
 #>
 [CmdletBinding()]
-param([switch]$Reconfigure, [switch]$NoStart, [switch]$Build, [switch]$Rebuild, [switch]$Down)
+param([switch]$Reconfigure, [switch]$NoStart, [switch]$Build, [switch]$Rebuild, [switch]$Down, [string]$Version)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $envFile = Join-Path $PSScriptRoot '.env'
@@ -36,6 +37,26 @@ services:
       # field schema: a file path inside the container (mount it) or an http(s) URL; empty = the copy built into the image
       MSP_SCHEMA: "${MSP_SCHEMA:-}"
 '@
+
+$versionUrl = 'https://raw.githubusercontent.com/BredaUniversityResearch/MSPChallenge-Server/refs/heads/dev/version.txt'
+$versionRx = '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$'
+# the version of the image: given, else version.txt of the server (dev branch), else asked
+function Get-EditorVersion($given) {
+    if ($given) {
+        if ($given -notmatch $versionRx) { throw "'$given' is not a version (like 6.0.5)." }
+        return $given
+    }
+    $v = $null
+    try { $v = ([string](Invoke-WebRequest -Uri $versionUrl -UseBasicParsing -TimeoutSec 15).Content).Trim() }
+    catch { Write-Host "Could not read $versionUrl : $($_.Exception.Message)" }
+    if ($v -match $versionRx) { Write-Host "Version from the server repository: $v"; return $v }
+    if ($v) { Write-Host "version.txt holds '$v', which is not a version." }
+    while ($true) {
+        $a = (Read-Host 'Version for the image (like 6.0.5)').Trim()
+        if ($a -match $versionRx) { return $a }
+        Write-Host "'$a' is not a version."
+    }
+}
 
 # compose only reads a file called .env on its own, so ours is passed explicitly
 $envArg = if (Test-Path $envFile) { @('--env-file', $envFile) } else { @() }
@@ -106,6 +127,7 @@ if ($hasSource -and -not $Build) {
 }
 if ($Build -and -not $hasSource) { throw 'There is no Dockerfile next to run.ps1, so the image cannot be built here.' }
 $envArg = @('--env-file', $envFile)
+if ($Build) { $Version = Get-EditorVersion $Version; $env:MSP_EDITOR_VERSION = $Version }
 if ($Rebuild) {
     docker compose @envArg build --no-cache
     if ($LASTEXITCODE -ne 0) { throw 'docker compose failed' }
@@ -113,5 +135,14 @@ if ($Rebuild) {
 }
 elseif ($Build) { docker compose @envArg up -d --build } else { docker compose @envArg pull; docker compose @envArg up -d }
 if ($LASTEXITCODE -ne 0) { throw 'docker compose failed' }
+if ($Build) {
+    # the image was built as <repository>:latest (or MSP_IMAGE); the version tag is added next to it, pushing is manual
+    $image = if ($cur.ContainsKey('MSP_IMAGE')) { $cur['MSP_IMAGE'] } else { 'docker-hub.mspchallenge.info/cradlewebmaster/msp-challenge-config-editor:latest' }
+    $repo = $image -replace ':[^:/]+$', ''
+    docker tag $image "${repo}:$Version"
+    if ($LASTEXITCODE -ne 0) { throw 'docker tag failed' }
+    Write-Host "Built $repo with the tags: latest (or as set in MSP_IMAGE) and $Version. Push them yourself:"
+    Write-Host "  docker push ${repo}:$Version ; docker push $image"
+}
 $p = if ($cur.ContainsKey('MSP_PORT')) { $cur['MSP_PORT'] } else { '8080' }
 Write-Host "`nEditor running: http://localhost:$p   (stop: ./run.ps1 -Down)"

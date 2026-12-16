@@ -2,7 +2,10 @@
 services:
   editor:
     image: ${MSP_IMAGE:-docker-hub.mspchallenge.info/cradlewebmaster/msp-challenge-config-editor:latest}
-    build: .
+    build:
+      context: .
+      args:
+        MSP_EDITOR_VERSION: "${MSP_EDITOR_VERSION:-dev}"
     restart: unless-stopped
     ports:
       - "${MSP_BIND:-127.0.0.1}:${MSP_PORT:-8080}:8080"

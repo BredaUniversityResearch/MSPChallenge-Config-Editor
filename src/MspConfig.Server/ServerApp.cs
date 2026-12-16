@@ -23,6 +23,9 @@ public static class ServerApp
         var api = app.MapGroup("/api");
         api.MapGet("/roots", (RootRegistry r) => r.List().Select(x => x.Info));
 
+        // the version of this image (build argument of the Dockerfile), written to metadata.editor_version on save
+        api.MapGet("/version", () => new { version = Environment.GetEnvironmentVariable("MSP_EDITOR_VERSION") is { Length: > 0 } v && v != "dev" ? v : null });
+
         // the field schema (MSP_SCHEMA or the built-in copy); the client revalidates with the ETag
         api.MapGet("/schema", async (SchemaSource schema, HttpRequest req, HttpResponse res, CancellationToken ct) =>
         {

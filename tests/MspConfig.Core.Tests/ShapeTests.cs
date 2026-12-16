@@ -76,6 +76,16 @@ public class ShapeTests
 public class MetadataTests
 {
     [Fact]
+    public void Without_a_version_the_editor_version_of_the_file_stays()
+    {
+        var c = P("{\"metadata\":{\"editor_version\":\"2.0.0\"},\"datamodel\":{}}");
+        MetadataStamper.Stamp(c, new DateTime(2026, 8, 31), null);
+        Assert.Equal("2.0.0", c.GetObject("metadata")!.GetString("editor_version"));
+        MetadataStamper.Stamp(c, new DateTime(2026, 8, 31), "6.0.5");
+        Assert.Equal("6.0.5", c.GetObject("metadata")!.GetString("editor_version"));
+    }
+
+    [Fact]
     public void Stamp_sets_the_editor_fields_and_keeps_the_rest()
     {
         var c = P("{\"metadata\":{\"config_version\":\"7\",\"errors\":[]},\"datamodel\":{\"a\":1}}");
