@@ -4,9 +4,8 @@
 @using System.Text.RegularExpressions
 @if (PendingGen != null) { <div class="menu-backdrop" @onclick="Service.DiscardGenericEdit"></div> }
 @if (_field?.UiLabel is { } uiLabel) { <div class="ui-label">@uiLabel</div> }
-<div class="row @(_drop ? "drop" : "") @(Problem != null ? "bad" : ProblemBelow ? "bad-below" : "") @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Tip"
-     draggable="@DragAttr" @ondragstart="OnDragStart" @ondragend="OnDragEnd" @ondragenter="OnDragEnter" @ondragleave="OnDragLeave"
-     @ondragover="() => { }" @ondragover:preventDefault="@CanDrop" @ondrop="OnDrop" @ondrop:preventDefault="@CanDrop">
+<div class="row @(Problem != null ? "bad" : ProblemBelow ? "bad-below" : "") @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Tip"
+     draggable="@DragAttr" data-list="@DragList" data-idx="@DragIdx">
     <span class="cap">@ViewTree.Caption(Row, ItemLabelKey)</span>
     @if (OverrideCount > 0)
     {
@@ -205,24 +204,11 @@
 
     private void AddItem() => Run(s => s.ListAdd(Path!));
     private void DuplicateItem() => Run(s => s.ListDuplicate(ParentPath, _la!.Index));
-    // drag and drop of list items: the row is the handle; Move up / Move down stay in the menu for touch screens
-    private bool _drop;
+    // drag and drop of list items is done in layout.js (enableListDrop); Move up / Move down stay in the menu for touch screens
     private string? DragAttr => CanDrag ? "true" : null;
+    private string? DragList => CanDrag ? ParentPath : null;
+    private string? DragIdx => CanDrag ? _la!.Index.ToString() : null;
     private bool CanDrag => _la is { IsItem: true } && Service.CanEdit && Path != null;
-    private bool CanDrop => CanDrag && Service.Drag is { } d && d.List == ParentPath && d.Index != _la!.Index;
-    private void OnDragStart(DragEventArgs e) { if (CanDrag) Service.Drag = (ParentPath, _la!.Index); }
-    private void OnDragEnd() { Service.Drag = null; _drop = false; }
-    private void OnDragEnter() { if (CanDrop) _drop = true; }
-    private void OnDragLeave() => _drop = false;
-    private void OnDrop()
-    {
-        _drop = false;
-        if (!CanDrop) return;
-        var from = Service.Drag!.Value.Index;
-        var to = _la!.Index;
-        Service.Drag = null;
-        Run(s => s.ListMove(ParentPath, from, to - from));
-    }
 
     private void RemoveItem() => Run(s => s.ListRemove(ParentPath, _la!.Index));
     private void MoveItem(int delta) => Run(s => s.ListMove(ParentPath, _la!.Index, delta));

@@ -125,6 +125,12 @@
     private string? _watchedId;
     private IJSObjectReference? _module, _watch;
     private DotNetObjectReference<ConfigPane>? _self;
+    private bool _dropReady;
+
+    /// <summary>Called by layout.js when a list item is dropped on another item of the same list.</summary>
+    [JSInvokable]
+    public Task DropItem(string list, int from, int to) =>
+        InvokeAsync(() => { Service.Apply(s => s.ListMove(list, from, to - from)); });
 
     /// <summary>
     /// The columns shown as a strip: the ones folded by hand, plus (with "fold columns") the first ones that have to fold so
@@ -187,6 +193,7 @@
             _self ??= DotNetObjectReference.Create(this);
             _watch = await _module.InvokeAsync<IJSObjectReference>("watchWidth", _pane, _self);
             _watchedId = _pane.Id;
+            if (!_dropReady) { await _module.InvokeVoidAsync("enableListDrop", _self); _dropReady = true; }
         }
         catch (JSException) { /* no folding without the script; columns just scroll */ }
         catch (InvalidOperationException) { }
