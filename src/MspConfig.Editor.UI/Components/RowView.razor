@@ -68,15 +68,25 @@
             <div class="menu" style="@MenuStyle" @onclick:stopPropagation>
                 @if (_la is { IsList: true })
                 {
-                    <button @onclick="AddItem">Add item</button>
+                    <button @onclick="AddItem">@(IsLayers ? "Add layer" : "Add item")</button>
+                    @if (IsLayers && Service.Edit is { IsGeneric: false } re && re.GenericLayerNames().Count > 0)
+                    {
+                        <div class="menu-add">
+                            <select @bind="_pickGeneric">
+                                <option value="">Add from generic…</option>
+                                @foreach (var n in re.GenericLayerNames()) { <option value="@n">@n</option> }
+                            </select>
+                            <button disabled="@(_pickGeneric == "")" @onclick="AddFromGeneric">Add</button>
+                        </div>
+                    }
                     @if (_la.CanReset) { <button @onclick="ResetValue">Reset list to generic</button> }
                 }
                 @if (_la is { IsItem: true })
                 {
-                    <button @onclick="DuplicateItem">Duplicate item</button>
+                    <button @onclick="DuplicateItem">@(IsLayers ? "Duplicate layer" : "Duplicate item")</button>
                     <button disabled="@(_la.Index == 0)" @onclick="() => MoveItem(-1)">Move up</button>
                     <button disabled="@(_la.Index >= _la.Count - 1)" @onclick="() => MoveItem(1)">Move down</button>
-                    <button @onclick="RemoveItem">Remove item</button>
+                    <button @onclick="RemoveItem">@(IsLayers ? "Remove layer" : "Remove item")</button>
                 }
                 @if (_la is { IsInfoList: true })
                 {
@@ -157,6 +167,11 @@
         _la = edit?.ListActionsFor(Path!);
         _inList = edit?.IsInList(Path!) == true;
     }
+
+    // datamodel/meta (the layers) and its items
+    private bool IsLayers => Path is "datamodel/meta" || (Path?.StartsWith("datamodel/meta/", StringComparison.Ordinal) == true && Path.Count(c => c == '/') == 2);
+    private string _pickGeneric = "";
+    private void AddFromGeneric() { var n = _pickGeneric; _pickGeneric = ""; Run(s => s.LayerAddFromGeneric(n)); }
 
     private void AddItem() => Run(s => s.ListAdd(Path!));
     private void DuplicateItem() => Run(s => s.ListDuplicate(ParentPath, _la!.Index));

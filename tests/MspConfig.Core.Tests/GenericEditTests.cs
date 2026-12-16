@@ -244,3 +244,56 @@ public class LayerNamesTests
         Assert.Equal(names.Distinct().Count(), names.Count);
     }
 }
+
+public class LayerListTests
+{
+    private static JArray Meta(EditSession s) => s.Document.GetObject("datamodel")!.GetArray("meta")!;
+    private static List<string?> Names(EditSession s, string key) => Meta(s).Items.OfType<JObject>().Select(l => l.GetString(key)).ToList();
+
+    [Fact]
+    public async Task A_generic_gets_new_copied_removed_and_moved_layers_and_undo_takes_each_back()
+    {
+        var store = new MemoryConfigStore().Add("gen.json", T.Generic).Add("r.json", T.Region);
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var s = EditSession.Open(await ConfigOpener.OpenAsync(set, set.Find("gen.json")!))!;
+        var before = Meta(s).Count;
+        Assert.NotNull(s.ListActionsFor("datamodel/meta"));
+        Assert.True(s.ListAdd("datamodel/meta").Ok);
+        Assert.Equal(before + 1, Meta(s).Count);
+        Assert.Equal("new_layer", Names(s, "msp_config_generic_name")[^1]);
+        Assert.True(s.ListAdd("datamodel/meta").Ok);
+        Assert.Equal("new_layer_2", Names(s, "msp_config_generic_name")[^1]);
+        Assert.True(s.ListDuplicate("datamodel/meta", 0).Ok);
+        Assert.Equal("A_copy", Names(s, "msp_config_generic_name")[1]);
+        Assert.True(s.ListMove("datamodel/meta", 1, 1).Ok);
+        Assert.Equal("A_copy", Names(s, "msp_config_generic_name")[2]);
+        Assert.True(s.ListRemove("datamodel/meta", 2).Ok);
+        Assert.False(Names(s, "msp_config_generic_name").Contains("A_copy"));
+        Assert.True(s.Undo());
+        Assert.True(Names(s, "msp_config_generic_name").Contains("A_copy"));
+    }
+
+    [Fact]
+    public async Task A_region_adds_a_layer_of_the_generic_or_a_layer_of_its_own_and_can_remove_one()
+    {
+        var (_, s) = await EditTests.Open();
+        var before = Meta(s).Count;
+        var spare = s.GenericLayerNames().First();
+        Assert.True(s.LayerAddFromGeneric(spare).Ok);
+        var added = Meta(s).Items.OfType<JObject>().Last();
+        Assert.Equal(spare, added.GetString("msp_config_generic_name"));
+        Assert.Equal(spare, added.GetString("layer_name"));
+        Assert.False(s.LayerAddFromGeneric("nope").Ok);
+        Assert.True(s.ListAdd("datamodel/meta").Ok);
+        var own = Meta(s).Items.OfType<JObject>().Last();
+        Assert.False(own.Has("msp_config_generic_name"));
+        Assert.Equal("new_layer", own.GetString("layer_name"));
+        Assert.True(own.Has("layer_geotype")); // shaped like the merged layers
+        Assert.True(s.ListDuplicate("datamodel/meta", 0).Ok);
+        Assert.False(Meta(s).Items.OfType<JObject>().ElementAt(1).Has("msp_config_generic_name"));
+        Assert.True(s.ListRemove("datamodel/meta", 0).Ok);
+        Assert.Equal(before + 3 - 1, Meta(s).Count);
+    }
+}

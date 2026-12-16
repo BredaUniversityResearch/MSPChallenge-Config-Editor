@@ -95,6 +95,7 @@ public sealed partial class EditSession
     public EditResult ListAdd(string listPath, JNode? item = null)
     {
         var steps = Steps(listPath);
+        if (IsLayerList(steps) && item == null) return LayerAdd();
         if (Classify(steps, out var why) != EditKind.List) return EditResult.Fail(why ?? "This is not a list that can be edited.");
         return InUnit(steps, steps, "Add an item to " + listPath, (root, inner) =>
         {
@@ -114,20 +115,32 @@ public sealed partial class EditSession
         _ => like.DeepClone(),
     };
 
-    public EditResult ListDuplicate(string listPath, int index) => ListChange(listPath, index, "Duplicate item " + index + " of " + listPath, (a, i) =>
+    public EditResult ListDuplicate(string listPath, int index) => IsLayerList(Steps(listPath)) ? LayerDuplicate(index) : ListChange(listPath, index, "Duplicate item " + index + " of " + listPath, (a, i) =>
     {
         a.Items.Insert(i + 1, a.Items[i].DeepClone());
         a.Items[i + 1].Parent = a;
         return true;
     });
 
-    public EditResult ListRemove(string listPath, int index) => ListChange(listPath, index, "Remove item " + index + " of " + listPath, (a, i) =>
+    public EditResult ListRemove(string listPath, int index) => IsLayerList(Steps(listPath))
+        ? LayerChange(index, "Remove layer " + index, (a, i) => { a.Items.RemoveAt(i); return true; })
+        : ListChange(listPath, index, "Remove item " + index + " of " + listPath, (a, i) =>
     {
         a.Items.RemoveAt(i);
         return true;
     });
 
-    public EditResult ListMove(string listPath, int index, int delta) => ListChange(listPath, index, "Move item " + index + " of " + listPath, (a, i) =>
+    public EditResult ListMove(string listPath, int index, int delta) => IsLayerList(Steps(listPath))
+        ? LayerChange(index, "Move layer " + index, (a, i) =>
+        {
+            var to = i + delta;
+            if (to < 0 || to >= a.Count) return false;
+            var n = a.Items[i];
+            a.Items.RemoveAt(i);
+            a.Items.Insert(to, n);
+            return true;
+        })
+        : ListChange(listPath, index, "Move item " + index + " of " + listPath, (a, i) =>
     {
         var to = i + delta;
         if (to < 0 || to >= a.Count) return false;
@@ -167,6 +180,8 @@ public sealed partial class EditSession
         if (steps.Length < 2 || steps[0] != "datamodel") return null;
         var node = Find(viewPath);
         if (node == null) return null;
+        if (IsLayerList(steps)) return new ListActions(true, false, 0, OwnLayers?.Count ?? 0, false, false, false, false);
+        if (IsLayerItem(steps)) return new ListActions(false, true, int.Parse(steps[2]), OwnLayers?.Count ?? 0, false, false, false, false);
 
         if (!IsGeneric && steps.Length >= 4 && steps[1] == "meta" && steps[3] == "layer_info_properties")
         {
