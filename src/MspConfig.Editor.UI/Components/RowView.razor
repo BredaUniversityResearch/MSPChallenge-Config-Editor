@@ -56,6 +56,7 @@
         <span class="quiet">generic: @ViewTree.Summary(Row.Inherited)</span>
     }
     @if (_error != null && !Inline) { <span class="err-text" title="@_error">!</span> }
+    @if (ViewTree.CanOpen(Row)) { <span class="arrow">›</span> }
     @if (IsLeaf || _la != null)
     {
         <button class="burger" title="Actions" @onclick="OpenMenu" @onclick:stopPropagation>&#8942;</button>
@@ -100,7 +101,6 @@
             </div>
         }
     }
-    @if (ViewTree.CanOpen(Row)) { <span class="arrow">›</span> }
 </div>
 
 @code {
@@ -164,7 +164,7 @@
     // what the schema knows about the field picks the control; without it the value's own type does
     private Ctl Control =>
         _field?.IsFlag == true && _kind == Kind.Number ? Ctl.Flag // a 0/1 enum with x-ui-widget checkbox is a checkbox, not a list
-        : _field?.Enum is { Count: > 0 } ? Ctl.Select
+        : _field?.Enum is { Count: > 0 } || _choices is { Count: > 0 } ? Ctl.Select
         : _field?.IsColor == true && _kind == Kind.String ? Ctl.Color
         : _kind == Kind.Bool ? Ctl.Bool : Ctl.Text;
     private string? FieldTip => _field?.Description;
