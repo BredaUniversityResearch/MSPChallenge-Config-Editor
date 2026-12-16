@@ -31,6 +31,7 @@
                     }
                 </details>
                 <button class="link" @onclick="LoadServerRootsAsync">refresh list</button>
+                <div class="muted schema-info" title="metadata.editor_version of saved files: the image version (from MSP_EDITOR_VERSION)">editor @(MspConfig.Core.Editing.ConfigSaver.EditorVersion ?? "no version")</div>
                 @if (Schema.Current != null) { <div class="muted schema-info" title="@Schema.Source">schema @Schema.Current.Hash</div> }
                 else if (Schema.Error != null) { <div class="muted schema-info" title="@Schema.Error">no field schema</div> }
             }
