@@ -40,6 +40,14 @@
     else if (Value.Kind == RegionValueKind.Null) { <span class="val null">NULL</span> }
     else { <span class="val @ValueClass(Value.Value)">@ViewTree.Summary(Value.Value)</span> }
     @if (Linked) { <span class="arrow" @onclick="OpenRegion">›</span> }
+    <button class="burger" title="Actions" @onclick="OpenMenu" @onclick:stopPropagation>&#8942;</button>
+    @if (_menu)
+    {
+        <div class="menu-backdrop" @onclick="CloseMenu" @onclick:stopPropagation></div>
+        <div class="menu" style="@MenuStyle" @onclick:stopPropagation>
+            <button disabled="@(Value.ViewPath == null)" @onclick="GoToRegion">Go to region field</button>
+        </div>
+    }
 </div>
 @if (pending != null)
 {
@@ -175,6 +183,13 @@
     }
 
     private Task OpenRegion() => OnOpenRegion.InvokeAsync(Value);
+
+    private bool _menu;
+    private double _x, _y;
+    private string MenuStyle => FormattableString.Invariant($"left:{_x}px;top:min({_y}px,calc(100vh - 160px))");
+    private void OpenMenu(MouseEventArgs e) { _x = Math.Max(4, e.ClientX - 150); _y = e.ClientY + 6; _menu = true; }
+    private void CloseMenu() => _menu = false;
+    private async Task GoToRegion() { _menu = false; await OpenRegion(); }
 
     private static string ValueClass(JNode? v) => v switch { JString => "str", JNumber => "num", JBool => "bool", _ => "obj" };
 }
