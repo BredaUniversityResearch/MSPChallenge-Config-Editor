@@ -20,9 +20,10 @@ everything else in this document is my proposal and can be changed.
 
 - Complete and legacy configs stay **read only**. Scriban is edited in the **split files**: a generic and a region may
   carry `//scriban_*` fields, and the editor writes a `.json.scriban` next to each of them on save.
-- The Scriban file of a **region** is generated from the region **merged over its generics**, so it is a complete
-  template and EwE needs no merge. The Scriban file of a generic is generated from the generic alone.
-- Saving a generic rewrites the Scriban files of the regions that depend on it.
+- Each Scriban file is generated from **its own document**: a region file from the region, a generic from the generic.
+  **EwE** asks for the parent file(s) of a region, renders each, merges the rendered JSON and returns one complete
+  config. To split it again: `app:config:strip --parent=<generic>`.
+- Saving one document writes one Scriban file; nothing else is rewritten.
 - This replaces the "template mode" of 8A (an edit session for a complete template), and the rule of 8A.6 that a
   region or generic must not hold `//scriban_*` fields. 8A.1 to 8A.5 (the generator, the quirks) still apply as they are.
 
@@ -805,24 +806,29 @@ The editor edits only the split format (a generic, and regions with a parent). T
 
 ### 8B.2 What goes into each Scriban file
 
-The generator of 8A (`ScribanTemplateGenerator.Generate(doc, includeText, eezLayer)`) works on a complete document. So:
+The generator of 8A (`ScribanTemplateGenerator.Generate(doc, includeText, eezLayer)`) is run on **the document that is
+saved, as it is**: the region file for a region, the generic file for a generic. Nothing is merged by the editor.
 
-| Saved document | Generator input | Result |
-|---|---|---|
-| Region | the region **merged over its generic chain** (the editor has it already: the final view) | a complete template, ready for EwE |
-| Generic | the generic document itself | the template of all layers of the generic (information; a generic is not a config that is run) |
+**EwE does the merge, after the rendering.** (Decided 16 December; I had proposed a merged Scriban file for a region,
+which is not needed.) For a region file, EwE:
 
-**Why the region file is merged, not a fragment.** The Scriban file is text with `{{ for }}` blocks and `{{ x }}` placeholders;
-it is not valid JSON, so two of them cannot be merged reliably afterwards. The merge has to happen on the JSON documents
-(where the markers and placeholders are plain keys and strings), and the generator runs after it. This is the recommended
-way. EwE then does what it does today: it takes **one complete template** (`<region>.json.scriban`) and needs no
-knowledge of parents. EwE does *not* have to load the parent's file and merge the two; if you still want that, the
-two Scriban files would have to be merged by a tool that understands the blocks, which is much more work and a new risk.
+1. asks for the parent file(s) of the region (the `.json.scriban` of each generic in the chain, next to the region's),
+2. renders each Scriban file with the EwE model: the output of each is **plain JSON** (a generic and a region file again,
+   loops expanded, placeholders filled),
+3. merges the rendered documents with the normal region merge (the same rules as the server and the config tools),
+4. returns **one complete config**. The merge drops `msp_config_generic_name` and the `//scriban_*` markers are gone
+   (the generator stripped them), so this is a normal final config.
 
-Markers behave like any other field in the merge:
+Merging the rendered JSON is safe, while merging the unrendered text would not be (a Scriban file is not JSON). The
+merge in EwE can use the Core merge of this editor (it is C#) or call the config tools; to be chosen on the EwE side.
 
-- A region layer that names a generic layer (`msp_config_generic_name`) inherits that layer's `//scriban_for_loop_*`
-  markers. The region may override a marker (it is a normal override, equal values are removed on save).
+To split such a complete config again against the existing generic, use the config tools: `app:config:strip
+--parent=<generic> --apply` (8B.7, item 1 is to test that the generic's own `//scriban_*` fields survive).
+
+Markers behave like any other field in the split format:
+
+- A region layer that names a generic layer (`msp_config_generic_name`) inherits that layer's `//scriban_*` markers in
+  the editor's merged view. The region may override a marker (a normal override; equal values are removed on save).
 - A list that the region replaces replaces the markers of its items too (copy-on-write, as for every list).
 - `//scriban_*` fields are **always allowed** in the editor, whatever the schema says (they are not in the schema), and
   are not checked by the schema validation of the editor. They are shown in a group "Scriban (editor only)" (M3).
@@ -831,15 +837,14 @@ Markers behave like any other field in the merge:
 
 Section 8.1 gets the following, for a document that contains a `//scriban_*` field **or** whose Scriban file exists:
 
-1. Generate the text in memory (a generator error stops the save, as in 8A.5).
-2. Write the JSON document, then the Scriban file(s), then tell the user: "Scriban file has been created: <path>.
+1. Generate the text in memory from the document (a generator error stops the save, as in 8A.5).
+2. Write the JSON document, then its Scriban file, then tell the user: "Scriban file has been created: <path>.
    Feed it with an export from Ecopath's MSP Tools."
-3. **Saving a generic** also regenerates the Scriban files of **every region that depends on it** (the impact check of
-   7A already reads and merges all of them). The save dialog lists them ("5 Scriban files will be rewritten"). A region
-   file itself is not changed by this, only its Scriban file.
-4. If a Scriban file cannot be written, the JSON is already saved and the message says which Scriban file is stale.
-   There is no atomic write over several files (the order above is the safest). *Regenerate Scriban files* (a menu
-   action on the folder) writes all of them again: it is also the repair after a change outside the editor.
+3. One document, one Scriban file: saving a generic does **not** touch the Scriban files of its regions (they do not
+   depend on the generic's text).
+4. If the Scriban file cannot be written, the JSON is already saved and the message says the Scriban file is stale.
+   *Regenerate Scriban files* (a menu action on the folder) writes all of them again, also after a change outside the
+   editor.
 5. No `//scriban_*` field and no Scriban file: nothing is written (as D14: only with at least one for-loop).
 
 ### 8B.4 What replaces the guard of 8A.6
@@ -868,18 +873,18 @@ The split must carry the `//scriban_*` keys through unchanged. Check: after the 
 (the tools already verify this for every config), and `Generate` on the merged result gives the same text as on the
 original (the sample `NS_Basic.json.scriban` is the oracle of 8A.7).
 
-### 8B.7 Open points and what I need
+### 8B.7 Open points
 
-1. **Tools:** does the split keep `//scriban_*` keys, and do `normalize`/`validate` accept them? To be tested with
-   `NS_Basic.json` (the normalizer audit lists the documented changes: markers are not in it, so they must stay as they
-   are). Then the guard of 8B.4 is added to validate/split/strip.
-2. **A generic's Scriban file:** is it used by anyone? It is cheap to write and I would write it, but if EwE never
-   reads it, it is only noise next to the region files. Your call (D22).
-3. **Many files per save:** a generic save rewrites one file per dependent region (about 672 KB each for NS). That is
-   fine for a handful of regions; for many regions the dialog says so and a setting could turn the automatic rewrite off
-   (then *Regenerate Scriban files* does it on demand).
-4. **A region that overrides a for-loop marker** needs the markers to be overridable in the view (D23: all `//scriban_*`
-   keys are overridable and never "forced").
+1. **Tools:** the split, `strip`, `normalize`, `merge` and `validate` must keep the `//scriban_*` keys of a generic and a
+   region as they are. To be tested (with `NS_Basic.json` split once, and a re-strip against an existing generic), and
+   the guard of 8B.4 is added to validate/split/strip.
+2. **A region file on its own:** the generator looks for the EEZ layer (the country codes in the header `_Countries`).
+   A region file only names its layers (`msp_config_generic_name`), so the codes come from the generic's file. To check
+   with the NS sample how the header of a region's Scriban file must look, so that EwE can use it.
+3. **Names across the two files:** a generic layer named `{{ lpe.Name }}` and the region layer that names it must use
+   the same pattern, so that both render to the same name (the merge matches by name). Probably a warning in the editor
+   later; for now it is up to the modeller.
+4. **EwE:** asks for the parents, renders each file, merges the rendered JSON, returns one complete config (8B.2).
 
 ---
 
@@ -1134,8 +1139,8 @@ across regions), the full diff of the impact check, the API, the desktop host.
 | **D16** | Where do templates live relative to the folder the editor opens: `MSPChallenge-Private/Scriban templates/` is opened as its own folder, separate from `ConfigFiles`. The editor only needs the include file next to the template. | **Confirmed.** |
 | **D19** | Templates are recognised by `//scriban_*` fields only; the tree badge says *template*; the `.json.scriban` file is not looked at and never checked on open (no sidecar flag, no sidecar issues). | **Decided (10 December).** On save the file is written and the user is told where it is and that it feeds on an export from Ecopath's MSP Tools. (D18, the folder service, is in `docs/m2-folder-store.md`.) |
 | **D20** | Scriban is edited in the split format (generic and region documents with `//scriban_*` fields, a `.json.scriban` written next to each on save); complete and legacy configs are read only. | **Decided (16 December)** (your proposal). |
-| **D21** | The Scriban file of a region is generated from the region merged over its parents (a complete template); EwE takes it as it is and does not merge. | **Proposed** (8B.2): text with `{{ }}` blocks can not be merged afterwards. |
-| **D22** | A generic also gets a Scriban file; saving a generic rewrites the Scriban files of its regions. | **Proposed**, open: is the generic's file used by anyone? |
+| **D21** | The Scriban file of a document is generated from that document alone; EwE renders the Scriban files of the region and its parents and merges the rendered JSON into one complete config (split again with `app:config:strip --parent`). | **Decided (16 December).** |
+| **D22** | A generic gets a Scriban file too (EwE asks for the parents of a region). | **Decided (16 December).** |
 | **D23** | `//scriban_*` fields are always allowed and overridable in split files, outside the schema; the config tools reject them in the release folder. | **Proposed** (8B.4). |
 | **D17** | Does EwE or `common_func.json.scriban` depend on the legacy shape of the template? | **Decided:** assumed not (EwE only processes the `.json.scriban`). The editor saves templates in the new shape (`MEL`/`SEL` moved inside `simulation_settings`); a legacy template is converted on save. *(Draft 3: superseded by D20, a legacy template is not edited, it is converted once by the split.)* `common_func.json.scriban` to be supplied later; until then the legacy shape is not kept. No "save legacy" switch. |
 
