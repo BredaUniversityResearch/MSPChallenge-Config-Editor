@@ -129,6 +129,7 @@
                     @if (!_inList) { <button @onclick="SetNone">Set NULL</button> }
                 }
                 @if (Service.CanJumpToGeneric && Path != null && Row.Origin != Origin.Region) { <button @onclick="JumpToGeneric">Go to generic field</button> }
+                @if (Service.ReadOnlyWhy is { } roWhy) { <div class="menu-note">&#128274; @roWhy</div> }
                 @if (IsLeaf)
                 {
                     <button @onclick="CopyValue">Copy value</button>

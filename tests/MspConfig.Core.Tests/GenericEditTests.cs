@@ -23,6 +23,18 @@ public class GenericEditTests
     }
 
     [Fact]
+    public async Task A_read_only_config_says_why()
+    {
+        var (_, s) = await OpenGeneric();
+        Assert.Null(ReadOnlyReason.For(s.Opened, true, true));
+        Assert.Contains("write access", ReadOnlyReason.For(s.Opened, true, false));
+        var complete = new OpenedConfig { Entry = s.Entry, Kind = ConfigKind.Complete };
+        Assert.Contains("app:config:split", ReadOnlyReason.For(complete, false, true));
+        var legacy = new OpenedConfig { Entry = s.Entry, Kind = ConfigKind.Legacy };
+        Assert.Contains("old format", ReadOnlyReason.For(legacy, false, true));
+    }
+
+    [Fact]
     public async Task Layer_names_of_a_generic_can_get_and_lose_a_mapping()
     {
         var (_, s) = await OpenGeneric();

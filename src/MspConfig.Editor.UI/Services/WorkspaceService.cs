@@ -52,6 +52,8 @@ public sealed class WorkspaceService
     /// <summary>The list item that is being dragged: the list path and the item index.</summary>
     public (string List, int Index)? Drag { get; set; }
     public bool Dirty => Edit?.Dirty == true;
+    /// <summary>Why the open config cannot be edited (null when it can).</summary>
+    public string? ReadOnlyWhy => ReadOnlyReason.For(Current, Edit != null, SelectedWorkspace?.Store.Capabilities.CanWrite == true);
     public bool CanEdit => Edit != null && SelectedWorkspace?.Store.Capabilities.CanWrite == true;
     public SaveResult? LastSave { get; private set; }
 
