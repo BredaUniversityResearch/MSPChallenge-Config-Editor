@@ -1,16 +1,17 @@
 <#
-.SYNOPSIS  Asks for the editor settings, writes .env (and docker-compose.yml when it is missing) and starts the editor.
+.SYNOPSIS  Asks for the editor settings, writes .editor.env (and docker-compose.yml when it is missing) and starts the editor.
            Works on its own: no other file is needed, the image is pulled from the MSP Challenge Docker Hub.
-.PARAMETER Reconfigure  Ask again even when .env exists (current values are the defaults).
+.PARAMETER Reconfigure  Ask again even when .editor.env exists (current values are the defaults).
 .PARAMETER NoStart      Only write the files.
 .PARAMETER Build        Build the image from the source here without asking (only with a source checkout).
+.PARAMETER Rebuild      Like -Build, but without the Docker layer cache (a full rebuild).
 .PARAMETER Down         Stop the editor and exit.
 #>
 [CmdletBinding()]
-param([switch]$Reconfigure, [switch]$NoStart, [switch]$Build, [switch]$Down)
+param([switch]$Reconfigure, [switch]$NoStart, [switch]$Build, [switch]$Rebuild, [switch]$Down)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$envFile = Join-Path $PSScriptRoot '.env'
+$envFile = Join-Path $PSScriptRoot '.editor.env'
 $composeFile = Join-Path $PSScriptRoot 'docker-compose.yml'
 $onUnix = ($PSVersionTable.PSEdition -eq 'Core') -and ($IsLinux -or $IsMacOS)
 # under sudo the files should belong to the person who called it
@@ -19,7 +20,7 @@ $ownerGid = if ($env:SUDO_GID) { $env:SUDO_GID } elseif ($onUnix) { (id -g) } el
 
 # the compose file for a run without source: the image from Docker Hub (a checkout has its own, with a build section)
 $composeText = @'
-# Written by run.ps1. Every setting is an env var (or a line in .env) with a default.
+# Written by run.ps1. Every setting is an env var (or a line in .editor.env) with a default.
 services:
   editor:
     image: docker-hub.mspchallenge.info/cradlewebmaster/msp-challenge-config-editor:latest
@@ -36,7 +37,9 @@ services:
       MSP_SCHEMA: "${MSP_SCHEMA:-}"
 '@
 
-if ($Down) { docker compose down; exit $LASTEXITCODE }
+# compose only reads a file called .env on its own, so ours is passed explicitly
+$envArg = if (Test-Path $envFile) { @('--env-file', $envFile) } else { @() }
+if ($Down) { docker compose @envArg down; exit $LASTEXITCODE }
 
 $cur = @{}
 if (Test-Path $envFile) {
@@ -96,12 +99,19 @@ if ($onUnix -and $env:SUDO_UID) {
 if ($NoStart) { exit 0 }
 # source checkout: offer a rebuild; without the source there is nothing to build, the image is pulled
 $hasSource = Test-Path (Join-Path $PSScriptRoot 'Dockerfile')
+if ($Rebuild) { $Build = $true }
 if ($hasSource -and -not $Build) {
     $a = Read-Host 'Rebuild the image from the source here? (y = build, n = pull the published image) [y]'
     if ($a -notmatch '^n') { $Build = $true }
 }
 if ($Build -and -not $hasSource) { throw 'There is no Dockerfile next to run.ps1, so the image cannot be built here.' }
-if ($Build) { docker compose up -d --build } else { docker compose pull; docker compose up -d }
+$envArg = @('--env-file', $envFile)
+if ($Rebuild) {
+    docker compose @envArg build --no-cache
+    if ($LASTEXITCODE -ne 0) { throw 'docker compose failed' }
+    docker compose @envArg up -d
+}
+elseif ($Build) { docker compose @envArg up -d --build } else { docker compose @envArg pull; docker compose @envArg up -d }
 if ($LASTEXITCODE -ne 0) { throw 'docker compose failed' }
 $p = if ($cur.ContainsKey('MSP_PORT')) { $cur['MSP_PORT'] } else { '8080' }
 Write-Host "`nEditor running: http://localhost:$p   (stop: ./run.ps1 -Down)"
