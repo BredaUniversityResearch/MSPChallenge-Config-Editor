@@ -213,6 +213,7 @@ public static class ProvenanceBuilder
     {
         var c = Container(key);
         c.Value = final;
+        c.Note = "additive"; // the region adds items to the generic list
         var regionCount = region?.Count ?? 0;
         for (var i = 0; i < final.Count; i++)
             c.Children!.Add(new ViewNode { Key = i.ToString(), Value = final.Items[i], Origin = i >= final.Count - regionCount ? Origin.Region : Origin.Generic });

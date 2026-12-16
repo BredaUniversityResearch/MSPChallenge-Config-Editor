@@ -24,8 +24,11 @@
         Origin.Overridden => Node.SameAsInherited ? "redundant" : "overridden",
         Origin.Region => "region",
         Origin.None => "none",
-        _ => Node.OverrideCount > 0 ? Node.OverrideCount + " changed" : "generic",
+        _ => Node.OverrideCount > 0 ? (Additive ? "extended by " : "") + Node.OverrideCount + (Additive ? "" : " changed") : "generic",
     };
+
+    // a list the region adds items to (the generic items stay)
+    private bool Additive => Node.Note == "additive";
 
     private string Tip => Node.Origin switch
     {
@@ -33,6 +36,6 @@
         Origin.Overridden => Node.SameAsInherited ? "Set in the region, but equal to the generic value: redundant, removed when the region is saved" : "Set in the region; the generic has another value",
         Origin.Region => "Only in the region config",
         Origin.None => "Set to null in the region: the generic value is switched off",
-        _ => Node.OverrideCount > 0 ? "Contains values that are not from the generic" : "Everything in here comes from the generic",
+        _ => Node.OverrideCount > 0 ? (Additive ? "The region adds items to the generic list; the generic items stay" : "Contains values that are not from the generic") : "Everything in here comes from the generic",
     };
 }
