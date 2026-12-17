@@ -237,3 +237,5 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
   .issue-main { flex-wrap: wrap; }
   .issue-path, .issue-msg { white-space: normal; }
 }
+.region-title:hover .burger { visibility: visible; }
+.region-title .burger { order: 99; flex: none; width: 20px; text-align: center; padding: 0; }
