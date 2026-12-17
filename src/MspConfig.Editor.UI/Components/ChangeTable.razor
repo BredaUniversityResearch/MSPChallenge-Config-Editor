@@ -1,0 +1,25 @@
+@using MspConfig.Core.Editing
+
+@* The changes of one file as Path / Before / After; a value that the schema treats as a whole is one row with its JSON. *@
+<table class="impact-table">
+    <thead><tr><th></th><th>Path</th><th>Before</th><th>After</th></tr></thead>
+    <tbody>
+        @foreach (var c in Changes)
+        {
+            <tr>
+                <td><button class="goto" title="Go to the field" disabled="@(c.GenericPath == null)" @onclick="() => OnOpen.InvokeAsync(c.GenericPath!)">&#8599;</button></td>
+                <td class="path" title="@(c.GenericPath == null ? "a field of the region, not of this generic" : c.RegionPath)">@(c.GenericPath ?? c.RegionPath)</td>
+                <td><pre class="val-old">@c.Old</pre></td>
+                <td>
+                    @if (c.New == "") { <span class="muted" title="The value equals the generic's: the region save removes it from the region file">(removed from the file)</span> }
+                    else { <pre class="val-new">@c.New</pre> }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ImpactChange> Changes { get; set; } = Array.Empty<ImpactChange>();
+    [Parameter] public EventCallback<string> OnOpen { get; set; }
+}

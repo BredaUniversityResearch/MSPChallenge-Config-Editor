@@ -122,6 +122,45 @@ public class GenericEditTests
     }
 
     [Fact]
+    public async Task Changes_inside_a_whole_value_are_one_row_with_the_whole_json()
+    {
+        var old = ConfigOpener.Schema;
+        ConfigOpener.Schema = Core.Schema.FieldSchema.Parse("""
+            {"properties":{"datamodel":{"properties":{"meta":{"items":{"properties":{
+              "layer_type":{"type":"object","x-as-whole":true,"patternProperties":{"[0-9]+":{"type":"object"}}}}}}}}}}
+            """);
+        try
+        {
+            var (set, s) = await OpenGeneric();
+            s.Set("datamodel/meta/0/layer_type/0/displayName", new JString("new"));
+            s.Set("datamodel/meta/0/layer_type/0/value", new JString("9"));
+            var r = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+
+            var own = Assert.Single(r.GenericChanges!);
+            Assert.Equal("datamodel/meta/0/layer_type", own.GenericPath);
+            Assert.Contains("\"t\"", own.Old);
+            Assert.Contains("new", own.New);
+            var change = Assert.Single(Assert.Single(r.Regions).Changes!);
+            Assert.Equal("datamodel/meta/0/layer_type", change.GenericPath);
+        }
+        finally { ConfigOpener.Schema = old; }
+    }
+
+    [Fact]
+    public async Task A_region_value_that_becomes_equal_to_the_generic_is_shown_as_removed()
+    {
+        var (set, s) = await OpenGeneric();
+        // the region overrides layer_short with "changed": the generic takes that value, so the region save drops it
+        s.Set("datamodel/meta/0/layer_short", new JString("changed"));
+        var r = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+        var change = Assert.Single(Assert.Single(r.Regions).Changes!);
+        Assert.Equal("datamodel/meta/0/layer_short", change.GenericPath);
+        Assert.Equal("\"changed\"", change.Old);
+        Assert.Equal("", change.New);
+        Assert.Equal(1, r.Affected);
+    }
+
+    [Fact]
     public async Task A_change_nobody_inherits_changes_nothing()
     {
         var (set, s) = await OpenGeneric();

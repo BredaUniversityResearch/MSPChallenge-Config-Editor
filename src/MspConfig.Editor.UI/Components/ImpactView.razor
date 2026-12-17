@@ -28,36 +28,28 @@ else
         </div>
         @if (Service.Impact is { } report && !Service.ImpactPending)
         {
-            <div class="issues-list">
-                @foreach (var g in report.Groups)
-                {
-                    <div class="issue info">
-                        <button class="goto" title="Go to the field" disabled="@(g.GenericPath == null)" @onclick="() => OnOpen.InvokeAsync(g.GenericPath!)">&#8599;</button>
-                        <div class="issue-main">
-                            <span class="sev">@g.Regions.Count region@(g.Regions.Count == 1 ? "" : "s")</span>
-                            <span class="path issue-path">@(g.GenericPath ?? "(a field of the regions, not of this generic)")</span>
-                            <span class="issue-msg"><span class="val-old">@g.Old</span> &rarr; <span class="val-new">@g.New</span>
-                                <span class="quiet">@string.Join(", ", g.Regions.Take(5))@(g.Regions.Count > 5 ? ", …" : "")</span></span>
-                        </div>
+            @if (report.GenericChanges is { Count: > 0 } own)
+            {
+                <div class="impact-file">
+                    <div class="impact-file-head"><span class="cap">Generic</span> <span class="muted">@edit.Entry.Name</span>
+                        <span class="chip">@own.Count change@(own.Count == 1 ? "" : "s")</span></div>
+                    <ChangeTable Changes="own" OnOpen="OnOpen" />
+                </div>
+            }
+            @foreach (var ri in report.Regions.Where(x => x.Differs || x.Note != null))
+            {
+                <div class="impact-file">
+                    <div class="impact-file-head" title="@ri.Region.Path"><span class="cap">@ri.Region.Name</span>
+                        @if (ri.Changed > 0) { <span class="chip">@ri.Changed change@(ri.Changed == 1 ? "" : "s")</span> }
+                        @if (ri.Error != null) { <span class="chip c-incorrect">blocks the save</span> }
                     </div>
-                }
-                @foreach (var ri in report.Regions.Where(x => x.Error != null || x.NewIssues.Count > 0 || x.Note != null))
-                {
-                    <div class="issue @(ri.Error != null ? "error" : "warning")">
-                        <button class="goto" disabled>&#8599;</button>
-                        <div class="issue-main">
-                            <span class="sev">@(ri.Error != null ? "blocks" : "region")</span>
-                            <span class="path issue-path">@ri.Region.Name</span>
-                            <span class="issue-msg">
-                                @if (ri.Error != null) { <span>cannot be merged: @ri.Error</span> }
-                                @if (ri.NewIssues.Count > 0) { <span>@ri.NewIssues.Count new merge warning(s): @string.Join("; ", ri.NewIssues.Take(3))</span> }
-                                @if (ri.Note != null) { <span class="muted">@ri.Note</span> }
-                            </span>
-                        </div>
-                    </div>
-                }
-            </div>
-            @if (report.Groups.Count == 0 && !report.Regions.Any(x => x.Error != null || x.NewIssues.Count > 0 || x.Note != null) && report.Regions.Count > 0)
+                    @if (ri.Error != null) { <div class="err-text">Cannot be merged: @ri.Error</div> }
+                    @if (ri.NewIssues.Count > 0) { <div class="muted">@ri.NewIssues.Count new merge warning(s): @string.Join("; ", ri.NewIssues.Take(3))</div> }
+                    @if (ri.Note != null) { <div class="muted">@ri.Note</div> }
+                    @if (ri.Changes is { Count: > 0 } changes) { <ChangeTable Changes="changes" OnOpen="OnOpen" /> }
+                </div>
+            }
+            @if (report.Regions.Count > 0 && report.Affected == 0 && report.GenericChanges is not { Count: > 0 })
             {
                 <p class="muted">No value of any region changes.</p>
             }

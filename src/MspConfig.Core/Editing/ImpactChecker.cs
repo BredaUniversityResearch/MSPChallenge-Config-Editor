@@ -22,8 +22,11 @@ public sealed record ImpactChange(string? GenericPath, string RegionPath, string
 /// <summary>The same change in several regions: the field of the generic, and what it was and becomes.</summary>
 public sealed record ImpactGroup(string? GenericPath, string Old, string New, IReadOnlyList<string> Regions);
 
-/// <summary>The impact of a generic edit on the regions of the folder. ChildGenerics: generics below it, not compared.</summary>
-public sealed record ImpactReport(IReadOnlyList<RegionImpact> Regions, int ChildGenerics)
+/// <summary>
+/// The impact of a generic edit on the regions of the folder. ChildGenerics: generics below it, not compared.
+/// GenericChanges: what the edit changed in the generic itself.
+/// </summary>
+public sealed record ImpactReport(IReadOnlyList<RegionImpact> Regions, int ChildGenerics, IReadOnlyList<ImpactChange>? GenericChanges = null)
 {
     public bool Blocks => Regions.Any(r => r.Error != null);
     public int Affected => Regions.Count(r => r.Differs);
@@ -45,11 +48,30 @@ public static class ImpactChecker
     public const int MaxPaths = 5;
     public const int MaxChanges = 400;
 
+    /// <summary>The value as text for a before/after table: a longer object or list indented, a scalar compact.</summary>
     private static string Text(JNode? v)
     {
         if (v == null) return "(not set)";
-        var t = JsonWriter.Compact(v);
-        return t.Length > 80 ? t[..77] + "..." : t;
+        var compact = JsonWriter.Compact(v);
+        return v is JObject or JArray && compact.Length > 60 ? JsonWriter.Indented(v) : compact;
+    }
+
+    /// <summary>
+    /// The changed paths with every path inside a value that the schema marks "x-as-whole" folded into that value's path:
+    /// the unit is compared as one.
+    /// </summary>
+    private static List<string> Folded(List<string> paths)
+    {
+        var schema = ConfigOpener.Schema;
+        return schema == null ? paths : paths.Select(p => schema.WholeUnit(p) ?? p).Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>What an edit changed in the generic itself (the same fold into whole units).</summary>
+    private static List<ImpactChange> GenericDiff(JObject before, JObject after)
+    {
+        var changed = new List<string>();
+        EditSession.Diff(before, after, "", changed);
+        return Folded(changed).Take(MaxChanges).Select(p => new ImpactChange(p, p, Text(At(before, p)), Text(At(after, p)))).ToList();
     }
 
     private static JNode? At(JNode? root, string path)
@@ -115,7 +137,7 @@ public static class ImpactChecker
             progress?.Report((result.Count, regions.Count));
             await Task.Yield(); // in the browser the page is drawn between two regions
         }
-        return new ImpactReport(result, users.Count - regions.Count);
+        return new ImpactReport(result, users.Count - regions.Count, GenericDiff(before, after));
     }
 
     private static async Task<RegionImpact> CheckRegionAsync(ConfigSet set, FileEntry region, string genericPath,
@@ -130,8 +152,8 @@ public static class ImpactChecker
             return new RegionImpact(region, 0, none, none, null, "Not compared: " + e.Message);
         }
 
-        var (oldFinal, oldWarn, oldErr) = Merged(source, doc, region.Path, genericPath, before);
-        var (newFinal, newWarn, newErr) = Merged(source, doc, region.Path, genericPath, after);
+        var (oldFinal, oldWarn, oldErr, oldPool) = Merged(source, doc, region.Path, genericPath, before);
+        var (newFinal, newWarn, newErr, newPool) = Merged(source, doc, region.Path, genericPath, after);
         if (newFinal == null)
             return oldFinal == null
                 ? new RegionImpact(region, 0, none, none, null, "Not compared: it cannot be merged now either (" + oldErr + ")")
@@ -141,20 +163,48 @@ public static class ImpactChecker
         if (oldFinal == null) return new RegionImpact(region, 0, none, issues, null, "It could not be merged before: " + oldErr);
         var changed = new List<string>();
         EditSession.Diff(oldFinal, newFinal, "", changed);
+        changed = Folded(changed);
         var changes = changed.Take(MaxChanges).Select(p => Describe(p, oldFinal, newFinal, after, doc)).ToList();
-        return new RegionImpact(region, changed.Count, changed.Take(MaxPaths).ToList(), issues, null, null, changes);
+        // values of the region that now equal the generic: the region save removes them (no change of the final config)
+        var stripped = Stripped(doc, oldFinal, newFinal, oldPool!, newPool!, after);
+        changes.AddRange(stripped);
+        return new RegionImpact(region, changed.Count + stripped.Count, changed.Take(MaxPaths).ToList(), issues, null, null, changes);
     }
 
-    private static (JObject? Final, List<string> Warnings, string? Error) Merged(
+    private static (JObject? Final, List<string> Warnings, string? Error, JObject? Pool) Merged(
         IParentSource source, JObject doc, string regionPath, string genericPath, JObject generic)
     {
         var warnings = new List<string>();
         try
         {
             var pool = ParentChain.PoolOf(new Replacing(source, genericPath, generic), doc, regionPath);
-            return (RegionMerger.Merge(pool, doc, warnings), warnings, null);
+            return (RegionMerger.Merge(pool, doc, warnings), warnings, null, pool);
         }
-        catch (Exception e) when (e is MergeException or ParentProblemException) { return (null, warnings, e.Message); }
+        catch (Exception e) when (e is MergeException or ParentProblemException) { return (null, warnings, e.Message, null); }
+    }
+
+    /// <summary>
+    /// The region's own values that the edit makes equal to the generic's (or that the generic no longer has, for a null):
+    /// the save of the region removes them, so they are shown as a change to nothing. A whole unit only when all of it is equal.
+    /// </summary>
+    private static List<ImpactChange> Stripped(JObject doc, JObject oldFinal, JObject newFinal, JObject oldPool, JObject newPool, JObject generic)
+    {
+        var before = ConfigSaver.PrunePlan(ProvenanceBuilder.Build(oldPool, doc, oldFinal)).Select(p => string.Join("/", p)).ToHashSet(StringComparer.Ordinal);
+        var rows = new List<ImpactChange>();
+        var units = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var steps in ConfigSaver.PrunePlan(ProvenanceBuilder.Build(newPool, doc, newFinal)))
+        {
+            var path = string.Join("/", steps);
+            if (before.Contains(path)) continue; // was removed on a save before the edit as well
+            if (ConfigOpener.Schema?.WholeUnit(path) is { } unit)
+            {
+                var inGeneric = GenericPath(unit, newFinal, oldFinal, generic, doc);
+                if (!units.Add(unit) || inGeneric == null || !JEquality.Same(At(doc, unit), At(generic, inGeneric))) continue;
+                path = unit;
+            }
+            rows.Add(new ImpactChange(GenericPath(path, newFinal, oldFinal, generic, doc), path, Text(At(doc, path)), ""));
+        }
+        return rows;
     }
 
     /// <summary>A parent source that serves another document for one file.</summary>

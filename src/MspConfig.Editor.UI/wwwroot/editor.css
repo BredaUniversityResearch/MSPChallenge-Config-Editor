@@ -188,6 +188,18 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .menu-note { max-width: 300px; padding: 8px 12px; font-size: 12px; color: var(--t-5a4a14); background: var(--b-fff8e0); }
 .impact .save-list { max-height: none; overflow: visible; }
 
+/* impact: a section per file with a Path / Before / After table */
+.impact-file { margin: 10px 0 14px; }
+.impact-file-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--b-eef1f5); border-radius: 4px 4px 0 0; }
+.impact-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.impact-table th { text-align: left; padding: 3px 8px; font-weight: 600; border-bottom: 1px solid var(--b-d5dae1); }
+.impact-table td { padding: 3px 8px; vertical-align: top; border-bottom: 1px solid var(--b-e6e9ee); }
+.impact-table td.path { white-space: nowrap; font-family: monospace; }
+.impact-table td:nth-child(3), .impact-table td:nth-child(4) { width: 38%; }
+.impact-table pre { margin: 0; max-height: 14em; overflow: auto; font-size: 11.5px; white-space: pre-wrap; word-break: break-word; text-decoration: none; }
+.impact-table .goto { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: var(--t-1a4fa0); border-radius: 4px; }
+.impact-table .goto:disabled { visibility: hidden; }
+
 /* issues: a row per issue; the message sits right of the path, and drops beneath it when there is no room */
 .issues-list { display: flex; flex-direction: column; }
 .issue { display: flex; align-items: flex-start; gap: 10px; padding: 4px 8px; border-bottom: 1px solid var(--b-e6e9ee); }

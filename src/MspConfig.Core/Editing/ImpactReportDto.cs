@@ -6,16 +6,16 @@ namespace MspConfig.Core.Editing;
 public sealed record RegionImpactDto(
     string Region, int Changed, List<string> Paths, List<string> NewIssues, string? Error, string? Note, List<ImpactChange>? Changes);
 
-public sealed record ImpactReportDto(List<RegionImpactDto> Regions, int ChildGenerics)
+public sealed record ImpactReportDto(List<RegionImpactDto> Regions, int ChildGenerics, List<ImpactChange>? GenericChanges = null)
 {
     public static ImpactReportDto From(ImpactReport r) => new(
         r.Regions.Select(x => new RegionImpactDto(x.Region.Path, x.Changed, x.Paths.ToList(), x.NewIssues.ToList(), x.Error, x.Note,
             x.Changes?.ToList())).ToList(),
-        r.ChildGenerics);
+        r.ChildGenerics, r.GenericChanges?.ToList());
 
     /// <summary>The report with the editor's own file entries; a region the editor does not list is left out.</summary>
     public ImpactReport ToReport(ConfigSet set) => new(
         Regions.Where(x => set.Find(x.Region) != null)
             .Select(x => new RegionImpact(set.Find(x.Region)!, x.Changed, x.Paths, x.NewIssues, x.Error, x.Note, x.Changes)).ToList(),
-        ChildGenerics);
+        ChildGenerics, GenericChanges);
 }

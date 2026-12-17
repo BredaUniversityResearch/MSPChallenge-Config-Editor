@@ -23,8 +23,13 @@ public static class ConfigSaver
     /// <summary>The overrides that equal the generic (or null where the generic has nothing): what the save removes.</summary>
     public static IReadOnlyList<string[]> PrunePlan(EditSession s)
     {
+        return s.IsGeneric ? new List<string[]>() : PrunePlan(s.Opened.View); // a generic has no pool: nothing equals it
+    }
+
+    /// <summary>The same for the labelled view of a region.</summary>
+    internal static IReadOnlyList<string[]> PrunePlan(ViewNode? view)
+    {
         var plan = new List<string[]>();
-        if (s.IsGeneric) return plan; // a generic has no pool: nothing equals it
         void Walk(ViewNode n, List<string> path)
         {
             foreach (var c in n.Children ?? new())
@@ -38,7 +43,7 @@ public static class ConfigSaver
                 path.RemoveAt(path.Count - 1);
             }
         }
-        if (s.Opened.View != null) Walk(s.Opened.View, new List<string>());
+        if (view != null) Walk(view, new List<string>());
         return plan;
     }
 
