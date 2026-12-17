@@ -215,10 +215,23 @@ public sealed class ConfigSet(IConfigStore store, long maxClassifySize = 8 * 102
         for (var depth = 0; name != null && depth <= ParentChain.MaxDepth; depth++)
         {
             var paths = PathsOf(name);
-            foreach (var p in paths) if (!cache.Has(p)) cache.Add(p, await ParseAsync(p, ct));
+            foreach (var p in paths) if (!cache.Has(p)) cache.Add(p, await ParseParentAsync(p, ct));
             name = paths.Count == 1 ? ParentChain.ParentOf(cache.Get(paths[0])) : null;
         }
         return (doc, cache);
+    }
+
+    // Parents (generics) are parsed once while their file stamp stays the same: a check of many regions would otherwise read
+    // and parse the same big generic for each. Merging copies what it takes from a parent, so sharing it is safe.
+    private readonly Dictionary<string, (long Size, long Time, JObject Doc)> _parents = new(StringComparer.Ordinal);
+
+    private async Task<JObject> ParseParentAsync(string path, CancellationToken ct)
+    {
+        var entry = Find(path);
+        if (entry != null && _parents.TryGetValue(path, out var hit) && hit.Size == entry.Size && hit.Time == entry.LastModified) return hit.Doc;
+        var doc = await ParseAsync(path, ct);
+        if (entry != null) _parents[path] = (entry.Size, entry.LastModified, doc);
+        return doc;
     }
 
     private async Task<JObject> ParseAsync(string path, CancellationToken ct) =>

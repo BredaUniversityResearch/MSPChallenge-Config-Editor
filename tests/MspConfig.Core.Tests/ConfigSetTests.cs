@@ -58,6 +58,21 @@ public class ConfigSetTests
     }
 
     [Fact]
+    public async Task A_parent_is_parsed_once_until_its_file_changes()
+    {
+        var store = Folder();
+        var set = await Scanned(store);
+        var (_, a) = await set.LoadWithParentsAsync("regions/r1.json");
+        var (_, b) = await set.LoadWithParentsAsync("regions/r2.json");
+        Assert.True(ReferenceEquals(a.Load("generics/gen.json"), b.Load("generics/gen.json")));
+
+        store.Add("generics/gen.json", Generic + " ");
+        set.ApplyChanges(await set.DetectChangesAsync());
+        var (_, c) = await set.LoadWithParentsAsync("regions/r1.json");
+        Assert.False(ReferenceEquals(a.Load("generics/gen.json"), c.Load("generics/gen.json")));
+    }
+
+    [Fact]
     public async Task Scan_lists_json_files_only()
     {
         var set = await Scanned();
