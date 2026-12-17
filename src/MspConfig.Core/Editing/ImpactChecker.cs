@@ -10,22 +10,97 @@ namespace MspConfig.Core.Editing;
 /// can no longer be merged (blocks the save); Note: why the region was not compared.
 /// </summary>
 public sealed record RegionImpact(
-    FileEntry Region, int Changed, IReadOnlyList<string> Paths, IReadOnlyList<string> NewIssues, string? Error, string? Note = null)
+    FileEntry Region, int Changed, IReadOnlyList<string> Paths, IReadOnlyList<string> NewIssues, string? Error, string? Note = null,
+    IReadOnlyList<ImpactChange>? Changes = null)
 {
     public bool Differs => Changed > 0 || NewIssues.Count > 0 || Error != null;
 }
+
+/// <summary>One value of a region that changes: GenericPath is where it sits in the generic (null when it cannot be told).</summary>
+public sealed record ImpactChange(string? GenericPath, string RegionPath, string Old, string New);
+
+/// <summary>The same change in several regions: the field of the generic, and what it was and becomes.</summary>
+public sealed record ImpactGroup(string? GenericPath, string Old, string New, IReadOnlyList<string> Regions);
 
 /// <summary>The impact of a generic edit on the regions of the folder. ChildGenerics: generics below it, not compared.</summary>
 public sealed record ImpactReport(IReadOnlyList<RegionImpact> Regions, int ChildGenerics)
 {
     public bool Blocks => Regions.Any(r => r.Error != null);
     public int Affected => Regions.Count(r => r.Differs);
+
+    /// <summary>The value changes, the same change of a field in several regions together.</summary>
+    public IReadOnlyList<ImpactGroup> Groups => Regions
+        .SelectMany(r => (r.Changes ?? Array.Empty<ImpactChange>()).Select(c => (Region: r.Region.Name, Change: c)))
+        .GroupBy(x => (Path: x.Change.GenericPath ?? x.Change.RegionPath, Generic: x.Change.GenericPath != null, x.Change.Old, x.Change.New))
+        .Select(g => new ImpactGroup(g.Key.Generic ? g.Key.Path : null, g.Key.Old, g.Key.New,
+            g.Select(x => x.Region).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList())
+            )
+        .OrderBy(g => g.GenericPath ?? "~", StringComparer.Ordinal)
+        .ToList();
 }
 
 /// <summary>Impact check before a generic is saved (design 7A, R-PARENT-3): merges every region with the old and the new generic.</summary>
 public static class ImpactChecker
 {
     public const int MaxPaths = 5;
+    public const int MaxChanges = 400;
+
+    private static string Text(JNode? v)
+    {
+        if (v == null) return "(not set)";
+        var t = JsonWriter.Compact(v);
+        return t.Length > 80 ? t[..77] + "..." : t;
+    }
+
+    private static JNode? At(JNode? root, string path)
+    {
+        var cur = root;
+        foreach (var part in path.Split('/'))
+        {
+            cur = cur switch
+            {
+                JObject o => o.Get(part),
+                JArray a when int.TryParse(part, out var n) && n >= 0 && n < a.Count => a.Items[n],
+                _ => null,
+            };
+            if (cur == null) return null;
+        }
+        return cur;
+    }
+
+    private static string? LayerKey(JNode? layer) =>
+        layer is JObject o && o.Get("msp_config_generic_name") is { } k and not JNull ? Php.Str(k) : null;
+
+    /// <summary>The old and new value of a changed path of a region, and where the field sits in the generic.</summary>
+    private static ImpactChange Describe(string path, JObject oldFinal, JObject newFinal, JObject generic, JObject regionDoc)
+    {
+        return new ImpactChange(GenericPath(path, newFinal, oldFinal, generic, regionDoc), path, Text(At(oldFinal, path)), Text(At(newFinal, path)));
+    }
+
+    // datamodel/meta/<region layer>/... becomes datamodel/meta/<generic layer>/... (layers and properties matched by name)
+    private static string? GenericPath(string path, JObject newFinal, JObject oldFinal, JObject generic, JObject regionDoc)
+    {
+        var parts = path.Split('/');
+        if (parts.Length < 3 || parts[0] != "datamodel" || parts[1] != "meta") return path.StartsWith("datamodel/meta", StringComparison.Ordinal) ? null : path;
+        if (!int.TryParse(parts[2], out var j)) return null;
+        // the layers of the final config are in the order of the region file, which names the generic layer
+        var final = At(newFinal, "datamodel/meta/" + j) ?? At(oldFinal, "datamodel/meta/" + j);
+        var key = (At(regionDoc, "datamodel/meta/" + j) as JObject)?.Get("msp_config_generic_name") is { } gk0 and not JNull ? Php.Str(gk0) : null;
+        var gmeta = generic.GetObject("datamodel")?.GetArray("meta")?.Items;
+        if (key == null || gmeta == null) return null;
+        var gi = gmeta.FindIndex(l => LayerKey(l) == key);
+        if (gi < 0) return null;
+        parts[2] = gi.ToString();
+        if (parts.Length > 4 && parts[3] == "layer_info_properties" && int.TryParse(parts[4], out var k))
+        {
+            var name = LayerReferences.PropertyName((At(final, "layer_info_properties") as JArray)?.Items.ElementAtOrDefault(k));
+            var gprops = (gmeta[gi] as JObject)?.GetArray("layer_info_properties")?.Items;
+            var gk = gprops?.FindIndex(x => LayerReferences.PropertyName(x) == name) ?? -1;
+            if (gk < 0) return null;
+            parts[4] = gk.ToString();
+        }
+        return string.Join("/", parts);
+    }
 
     public static async Task<ImpactReport> CheckAsync(ConfigSet set, FileEntry generic, JObject before, JObject after,
         IProgress<(int Done, int Total)>? progress = null, CancellationToken ct = default)
@@ -65,7 +140,8 @@ public static class ImpactChecker
         if (oldFinal == null) return new RegionImpact(region, 0, none, issues, null, "It could not be merged before: " + oldErr);
         var changed = new List<string>();
         EditSession.Diff(oldFinal, newFinal, "", changed);
-        return new RegionImpact(region, changed.Count, changed.Take(MaxPaths).ToList(), issues, null);
+        var changes = changed.Take(MaxChanges).Select(p => Describe(p, oldFinal, newFinal, after, doc)).ToList();
+        return new RegionImpact(region, changed.Count, changed.Take(MaxPaths).ToList(), issues, null, null, changes);
     }
 
     private static (JObject? Final, List<string> Warnings, string? Error) Merged(

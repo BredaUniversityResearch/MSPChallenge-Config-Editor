@@ -114,6 +114,11 @@ public class GenericEditTests
         Assert.Equal(new[] { "datamodel/meta/0/layer_geotype" }, one.Paths);
         Assert.False(r.Blocks);
         Assert.Equal(1, r.Affected);
+        var g = Assert.Single(r.Groups);
+        Assert.Equal("datamodel/meta/0/layer_geotype", g.GenericPath);   // where it sits in the generic
+        Assert.Equal("\"raster\"", g.New);
+        Assert.NotEqual(g.Old, g.New);
+        Assert.Equal(new[] { one.Region.Name }, g.Regions);
     }
 
     [Fact]

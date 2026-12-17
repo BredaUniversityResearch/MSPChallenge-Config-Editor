@@ -215,3 +215,7 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 /* a small spinner next to a running check */
 .spin { display: inline-block; width: 11px; height: 11px; margin-left: 6px; vertical-align: -1px; box-sizing: border-box; border: 2px solid var(--b-c3cad4); border-top-color: var(--t-1a4fa0); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.val-old { color: var(--t-a31515); text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
+.val-new { color: var(--t-1d6b2f); font-weight: 600; }
+.issue.info .sev { white-space: nowrap; }
+.issue.info .sev { width: auto; min-width: 56px; padding: 0 8px; }

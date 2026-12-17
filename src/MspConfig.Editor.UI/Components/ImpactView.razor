@@ -1,4 +1,5 @@
 @inject WorkspaceService Service
+@using MspConfig.Core.Editing
 
 @* What the unsaved changes of a generic do to the regions of the folder (a dry run: merge with the old and the new generic). *@
 @if (Service.Edit is not { IsGeneric: true } edit)
@@ -27,25 +28,47 @@ else
         </div>
         @if (Service.Impact is { } report && !Service.ImpactPending)
         {
-            <ul class="save-list">
-                @foreach (var ri in report.Regions.Where(x => x.Differs || x.Note != null))
+            <div class="issues-list">
+                @foreach (var g in report.Groups)
                 {
-                    <li class="@(ri.Error != null ? "err-text" : "")">
-                        <strong>@ri.Region.Name</strong>
-                        @if (ri.Error != null) { <span>: cannot be merged: @ri.Error</span> }
-                        else
-                        {
-                            @if (ri.Changed > 0) { <span>: @ri.Changed value(s) change</span> }
-                            @if (ri.NewIssues.Count > 0) { <span> (@ri.NewIssues.Count new merge warning(s): @string.Join("; ", ri.NewIssues.Take(3)))</span> }
-                            @if (ri.Note != null) { <span class="muted"> @ri.Note</span> }
-                            @if (ri.Paths.Count > 0) { <div class="quiet">@string.Join(", ", ri.Paths)@(ri.Changed > ri.Paths.Count ? ", …" : "")</div> }
-                        }
-                    </li>
+                    <div class="issue info">
+                        <button class="goto" title="Go to the field" disabled="@(g.GenericPath == null)" @onclick="() => OnOpen.InvokeAsync(g.GenericPath!)">&#8599;</button>
+                        <div class="issue-main">
+                            <span class="sev">@g.Regions.Count region@(g.Regions.Count == 1 ? "" : "s")</span>
+                            <span class="path issue-path">@(g.GenericPath ?? "(a field of the regions, not of this generic)")</span>
+                            <span class="issue-msg"><span class="val-old">@g.Old</span> &rarr; <span class="val-new">@g.New</span>
+                                <span class="quiet">@string.Join(", ", g.Regions.Take(5))@(g.Regions.Count > 5 ? ", …" : "")</span></span>
+                        </div>
+                    </div>
                 }
-            </ul>
+                @foreach (var ri in report.Regions.Where(x => x.Error != null || x.NewIssues.Count > 0 || x.Note != null))
+                {
+                    <div class="issue @(ri.Error != null ? "error" : "warning")">
+                        <button class="goto" disabled>&#8599;</button>
+                        <div class="issue-main">
+                            <span class="sev">@(ri.Error != null ? "blocks" : "region")</span>
+                            <span class="path issue-path">@ri.Region.Name</span>
+                            <span class="issue-msg">
+                                @if (ri.Error != null) { <span>cannot be merged: @ri.Error</span> }
+                                @if (ri.NewIssues.Count > 0) { <span>@ri.NewIssues.Count new merge warning(s): @string.Join("; ", ri.NewIssues.Take(3))</span> }
+                                @if (ri.Note != null) { <span class="muted">@ri.Note</span> }
+                            </span>
+                        </div>
+                    </div>
+                }
+            </div>
+            @if (report.Groups.Count == 0 && !report.Regions.Any(x => x.Error != null || x.NewIssues.Count > 0 || x.Note != null) && report.Regions.Count > 0)
+            {
+                <p class="muted">No value of any region changes.</p>
+            }
+            @if (report.Regions.Any(r => r.Changed > (r.Changes?.Count ?? 0))) { <div class="muted">Only the first @ImpactChecker.MaxChanges changes of a region are listed.</div> }
             @if (report.ChildGenerics > 0) { <div class="muted">@report.ChildGenerics generic(s) below this one are not compared.</div> }
             <div class="muted">Regions outside the open folder are not checked.</div>
             @if (report.Blocks) { <p class="err-text">A region that cannot be merged blocks the save.</p> }
         }
     </div>
+}
+
+@code {
+    [Parameter] public EventCallback<string> OnOpen { get; set; }
 }
