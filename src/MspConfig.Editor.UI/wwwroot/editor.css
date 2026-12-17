@@ -202,3 +202,6 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .issue.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); }
 .issue.warning .sev { background: var(--b-fff0cc); color: var(--t-8a5a00); }
 .issue.info .sev { background: var(--b-e6f0ff); color: var(--t-1a4fa0); }
+
+/* the panel menu opens towards the panel (the button is at its right edge), so the scrolling panel does not clip it */
+.side-head .menu.drop { left: auto; right: 0; }
