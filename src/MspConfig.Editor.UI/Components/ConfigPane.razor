@@ -31,12 +31,13 @@
                     @if (Service.Dirty && isGeneric)
                     {
                         <a class="chip @ImpactCss click" title="@ChangesTip" @onclick='() => _overlay = "impact"'>@ImpactText</a>
+                        @if (Service.ImpactPending || Service.ImpactBusy) { <span class="spin" title="Checking the regions"></span> }
                     }
                     else if (Service.Dirty) { <span class="chip c-over" title="@ChangesTip">unsaved</span> }
                     else if (Service.LastSave is { Ok: true } ok) { <span class="ok-text" title="@SavedTip(ok)">@ok.Message</span> }
                 </span>
             }
-            @if (Service.OverridesStatus != null) { <span class="muted">@Service.OverridesStatus</span> }
+            @if (Service.OverridesStatus != null) { <span class="muted">@Service.OverridesStatus</span><span class="spin"></span> }
             <span class="tabs">
                 @if (cur != null || Service.Opening)
                 {

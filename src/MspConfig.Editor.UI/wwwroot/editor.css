@@ -205,3 +205,7 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 
 /* the panel menu opens towards the panel (the button is at its right edge), so the scrolling panel does not clip it */
 .side-head .menu.drop { left: auto; right: 0; }
+
+/* a small spinner next to a running check */
+.spin { display: inline-block; width: 11px; height: 11px; margin-left: 6px; vertical-align: -1px; box-sizing: border-box; border: 2px solid var(--b-c3cad4); border-top-color: var(--t-1a4fa0); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

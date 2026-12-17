@@ -15,7 +15,7 @@ else
         <div class="impact-head">
             @if (Service.ImpactPending || Service.ImpactBusy)
             {
-                <span class="muted">Checking the regions@(Service.ImpactProgress is { } prog ? $" ({prog.Done}/{prog.Total})" : "")…</span>
+                <span class="muted">Checking the regions@(Service.ImpactProgress is { } prog ? $" ({prog.Done}/{prog.Total})" : "")…</span><span class="spin"></span>
             }
             else if (Service.ImpactError != null) { <span class="err-text">The check failed: @Service.ImpactError</span> }
             else if (Service.Impact is { } im)
