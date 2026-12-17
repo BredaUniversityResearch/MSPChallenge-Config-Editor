@@ -9,9 +9,9 @@ else
         {
             <div class="issue @i.Severity.ToString().ToLowerInvariant()">
                 <button class="goto" title="Go to the field" disabled="@(i.Path.Length == 0)" @onclick="() => OnOpen.InvokeAsync(i)">&#8599;</button>
-                <span class="sev">@i.Severity.ToString().ToLowerInvariant()</span>
-                <span class="issue-code">@i.Code</span>
-                <div class="issue-text">
+                <div class="issue-main">
+                    <span class="sev">@i.Severity.ToString().ToLowerInvariant()</span>
+                    <span class="issue-code">@i.Code</span>
                     <span class="path issue-path">@i.Path</span>
                     <span class="issue-msg">@i.Message</span>
                 </div>
