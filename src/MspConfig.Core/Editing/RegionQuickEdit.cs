@@ -35,6 +35,18 @@ public static class RegionQuickEdit
             new QuickUndo(regionPath, s.Entry.Name, viewPath, Copy(cmd), s.Entry.LastModified));
     }
 
+    /// <summary>Writes a complete whole value (x-as-whole) into the region file, so that the region keeps it whatever the generic has.</summary>
+    public static async Task<QuickEditResult> KeepAsync(ConfigSet set, string regionPath, string unitPath, JNode value, CancellationToken ct = default)
+    {
+        var session = await OpenSessionAsync(set, regionPath, ct);
+        if (session.Error != null) return new QuickEditResult(false, session.Error);
+        var s = session.Session!;
+        var r = s.SetWhole(unitPath, value);
+        if (!r.Ok) return new QuickEditResult(false, r.Error ?? "The value cannot be written.");
+        if (!s.Dirty) return new QuickEditResult(true, "Nothing changed.");
+        return await Save(set, s, ct);
+    }
+
     /// <summary>Takes a quick edit back, as long as the file is still the one we wrote.</summary>
     public static async Task<QuickEditResult> UndoAsync(ConfigSet set, QuickUndo undo, CancellationToken ct = default)
     {

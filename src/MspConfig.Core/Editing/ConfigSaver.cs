@@ -88,6 +88,20 @@ public static class ConfigSaver
             }
         }
 
+        // regions that keep a whole value (layer_type) get its complete current value first: no region changes meanwhile
+        var keptCount = 0;
+        if (s.IsGeneric && impact != null)
+            foreach (var region in impact.Regions)
+                foreach (var change in (region.Changes ?? Array.Empty<ImpactChange>()).Where(c => c.IsKept))
+                {
+                    var value = JsonReader.Parse("{\"v\":" + change.Old + "}").Root.Get("v")!;
+                    var kept = await RegionQuickEdit.KeepAsync(set, region.Region.Path, change.RegionPath, value, ct);
+                    if (!kept.Ok)
+                        return new SaveResult(SaveStatus.Failed, $"{region.Region.Name}.json could not keep {change.RegionPath}: {kept.Message}", none,
+                            kept.Blocking ?? Array.Empty<Issue>());
+                    keptCount++;
+                }
+
         // the values that moved to the generic leave the file
         var removed = new List<string>();
         var plan = prune ? PrunePlan(s) : Array.Empty<string[]>();
@@ -123,7 +137,8 @@ public static class ConfigSaver
         s.MarkSaved();
         s.Refresh(); // the metadata was stamped on the document: the view shows it too
         if (s.IsGeneric)
-            return new SaveResult(SaveStatus.Saved, impact is { Regions.Count: > 0 } i ? $"Saved. {i.Affected} of {i.Regions.Count} region(s) change." : "Saved.", removed, Array.Empty<Issue>());
+            return new SaveResult(SaveStatus.Saved, (impact is { Regions.Count: > 0 } i ? $"Saved. {i.Affected} of {i.Regions.Count} region(s) change." : "Saved.")
+                + (keptCount > 0 ? $" {keptCount} region value(s) were kept." : ""), removed, Array.Empty<Issue>());
         return new SaveResult(SaveStatus.Saved, removed.Count == 0 ? "Saved." : $"Saved. {removed.Count} value(s) now equal to the generic were removed from the file.", removed, Array.Empty<Issue>());
     }
 }

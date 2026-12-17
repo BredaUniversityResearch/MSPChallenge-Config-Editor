@@ -197,6 +197,89 @@ public class GenericEditTests
     }
 
     [Fact]
+    public async Task With_the_real_schema_applying_a_regions_layer_type_to_the_generic_strips_that_region()
+    {
+        var old = ConfigOpener.Schema;
+        ConfigOpener.Schema = Core.Schema.FieldSchema.Parse(File.ReadAllText(Repo.FindUp("src/MspConfig.Server/Schema/SessionConfigJSONSchema.json")!));
+        try
+        {
+            string Type(params string[] names) => "{" + string.Join(",", names.Select((n, i) =>
+                $"\"{i}\":{{\"displayName\":\"{n}\",\"value\":0,\"pointSize\":0.4,\"lineIcon\":null}}")) + "}";
+            string Layer(string name, string type) =>
+                $"{{\"msp_config_generic_name\":\"A\",\"layer_name\":\"{name}\",\"layer_type\":{type}}}";
+            var gen = $"{{\"metadata\":{{}},\"datamodel\":{{\"meta\":[{Layer("A", Type("Ferry", "Cargo")).Replace("\"layer_name\":\"A\",", "")}]}}}}";
+            string Region(string id, string type) =>
+                $"{{\"metadata\":{{\"parent\":\"gen\",\"region\":\"{id}\"}},\"datamodel\":{{\"meta\":[{Layer("A_" + id, type)}]}}}}";
+            var store = new MemoryConfigStore().Add("gen.json", gen)
+                .Add("same.json", Region("same", Type("Cargo", "Passenger", "Tanker")))
+                .Add("inherits.json", Region("inherits", Type("Ferry", "Cargo")).Replace(",\"layer_type\":" + Type("Ferry", "Cargo"), ""));
+            var (set, s) = await OpenGeneric(store);
+            var value = ((JObject)s.Document.GetObject("datamodel")!.GetArray("meta")!.Items[0]).Get("layer_type");
+            Assert.NotNull(value);
+            // the fix: the generic takes the layer_type that the region "same" has
+            var taken = JsonReader.Parse("{\"v\":" + Type("Cargo", "Passenger", "Tanker") + "}").Root.Get("v")!;
+            Assert.True(s.ApplyValue("datamodel/meta/0/layer_type", taken).Ok);
+            var r = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+            var same = r.Regions.Single(x => x.Region.Path == "same.json");
+            var row = Assert.Single(same.Changes!);
+            Assert.Equal("", row.New);
+            Assert.Equal("datamodel/meta/0/layer_type", row.GenericPath);
+            var inherits = r.Regions.Single(x => x.Region.Path == "inherits.json");
+            Assert.Equal("datamodel/meta/0/layer_type", Assert.Single(inherits.Changes!).GenericPath);
+        }
+        finally { ConfigOpener.Schema = old; }
+    }
+
+    [Fact]
+    public async Task A_region_that_holds_only_part_of_a_whole_unit_is_stripped_when_the_merged_unit_equals_the_generics()
+    {
+        var old = ConfigOpener.Schema;
+        ConfigOpener.Schema = Core.Schema.FieldSchema.Parse(WholeSchema);
+        try
+        {
+            // the region sets only displayName of entry 0; value 0 comes from the generic
+            var partial = RegionWithType.Replace(",\"value\":0", "");
+            var store = new MemoryConfigStore().Add("gen.json", GenericWithType).Add("r.json", partial);
+            var (set, s) = await OpenGeneric(store);
+            s.Set("datamodel/meta/0/layer_type/0/displayName", new JString("x"));
+            var r = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+            var change = Assert.Single(Assert.Single(r.Regions).Changes!);
+            Assert.Equal("", change.New);
+            Assert.Contains("\"x\"", change.Old);
+        }
+        finally { ConfigOpener.Schema = old; }
+    }
+
+    [Fact]
+    public async Task A_region_with_its_own_part_of_a_whole_unit_keeps_its_value_when_the_generic_changes()
+    {
+        var old = ConfigOpener.Schema;
+        ConfigOpener.Schema = Core.Schema.FieldSchema.Parse(WholeSchema);
+        try
+        {
+            // the region adds entry 1; entry 0 (t) comes from the generic
+            var region = RegionWithType.Replace("\"0\":{\"displayName\":\"x\",\"value\":0}", "\"1\":{\"displayName\":\"own\",\"value\":1}");
+            var store = new MemoryConfigStore().Add("gen.json", GenericWithType).Add("r.json", region);
+            var (set, s) = await OpenGeneric(store);
+            s.Set("datamodel/meta/0/layer_type/0/displayName", new JString("new"));
+            var impact = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+            var row = Assert.Single(Assert.Single(impact.Regions).Changes!);
+            Assert.True(row.IsKept);
+            Assert.Equal(row.Old, row.New);
+            Assert.Contains("\"t\"", row.Old);
+
+            var saved = await ConfigSaver.SaveAsync(s, set, impact: impact);
+            Assert.True(saved.Ok, saved.Message);
+            Assert.Contains("kept", saved.Message);
+            var after = await ConfigOpener.OpenAsync(set, set.Find("r.json")!);
+            var type = after.Final.GetObject("datamodel")!.GetArray("meta")!.Items[0] is JObject layer ? layer.Get("layer_type") as JObject : null;
+            Assert.Equal("\"t\"", JsonWriter.Compact(((JObject)type!.Get("0")!).Get("displayName")!)); // still the old generic's value
+            Assert.Equal("\"own\"", JsonWriter.Compact(((JObject)type.Get("1")!).Get("displayName")!));
+        }
+        finally { ConfigOpener.Schema = old; }
+    }
+
+    [Fact]
     public async Task A_change_nobody_inherits_changes_nothing()
     {
         var (set, s) = await OpenGeneric();

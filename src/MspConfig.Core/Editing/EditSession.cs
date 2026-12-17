@@ -166,12 +166,15 @@ public sealed partial class EditSession
     }
 
     /// <summary>Makes a generic value (also a whole object such as a layer_type style) the given one, e.g. a suggestion.</summary>
-    public EditResult ApplyValue(string path, JNode value)
+    public EditResult ApplyValue(string path, JNode value) =>
+        IsGeneric ? SetWhole(path, value, "Apply common value at " + path) : EditResult.Fail("Only a generic config takes a suggested value.");
+
+    /// <summary>Sets an object or list (a value marked x-as-whole) in one piece, in a generic or a region.</summary>
+    public EditResult SetWhole(string path, JNode value, string? label = null)
     {
-        if (!IsGeneric) return EditResult.Fail("Only a generic config takes a suggested value.");
         var steps = Steps(path);
         if (steps.Length == 0 || steps[0] == "metadata") return EditResult.Fail("The metadata is not edited here.");
-        return Run(new CommandBuilder(Document, Pool).Put(steps, value.DeepClone(), "Apply common value at " + path, path));
+        return Run(new CommandBuilder(Document, Pool).Put(steps, value.DeepClone(), label ?? "Set " + path, path));
     }
 
     public EditResult SetNone(string viewPath) => Set(viewPath, JNull.Create(), "Set " + viewPath + " to NULL");

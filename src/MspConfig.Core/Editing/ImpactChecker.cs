@@ -17,7 +17,13 @@ public sealed record RegionImpact(
 }
 
 /// <summary>One value of a region that changes: GenericPath is where it sits in the generic (null when it cannot be told).</summary>
-public sealed record ImpactChange(string? GenericPath, string RegionPath, string Old, string New);
+public sealed record ImpactChange(string? GenericPath, string RegionPath, string Old, string New, string? Note = null)
+{
+    /// <summary>Note of a whole value that the region keeps: its complete current value is written to the region file when the generic is saved.</summary>
+    public const string KeptNote = "Kept: the region's complete value is written to its file when the generic is saved.";
+
+    public bool IsKept => Note == KeptNote;
+}
 
 /// <summary>The same change in several regions: the field of the generic, and what it was and becomes.</summary>
 public sealed record ImpactGroup(string? GenericPath, string Old, string New, IReadOnlyList<string> Regions);
@@ -164,7 +170,11 @@ public static class ImpactChecker
         var changed = new List<string>();
         EditSession.Diff(oldFinal, newFinal, "", changed);
         changed = Folded(changed);
-        var changes = changed.Take(MaxChanges).Select(p => Describe(p, oldFinal, newFinal, after, doc)).ToList();
+        // a whole value (layer_type) that the region has its own part of keeps what it has: it is written to the region on save
+        var kept = KeptUnits(changed, doc, oldFinal, source, region.Path, genericPath, after);
+        var changes = changed.Where(p => !kept.Contains(p)).Take(MaxChanges).Select(p => Describe(p, oldFinal, newFinal, after, doc)).ToList();
+        changes.AddRange(kept.Select(p => new ImpactChange(GenericPath(p, newFinal, oldFinal, after, doc), p, Text(At(oldFinal, p)), Text(At(oldFinal, p)),
+            ImpactChange.KeptNote)));
         // values of the region that now equal the generic: the region save removes them (no change of the final config)
         var stripped = Stripped(doc, oldFinal, newFinal, oldPool!, newPool!, after);
         changes.AddRange(stripped);
@@ -184,6 +194,25 @@ public static class ImpactChecker
     }
 
     /// <summary>
+    /// The changed whole units (x-as-whole) of which the region document has a part itself, and that stay what they were when
+    /// the region document holds the complete current value: checked by merging that document with the edited generic.
+    /// </summary>
+    private static List<string> KeptUnits(List<string> changed, JObject doc, JObject oldFinal, IParentSource source,
+        string regionPath, string genericPath, JObject after)
+    {
+        var kept = new List<string>();
+        foreach (var p in changed)
+        {
+            if (ConfigOpener.Schema?.IsWhole(p) != true || At(doc, p) == null || At(oldFinal, p) is not { } current) continue;
+            var copy = (JObject)doc.DeepClone();
+            if (!WholeUnits.Replace(copy, p, current.DeepClone())) continue;
+            var (final, _, _, _) = Merged(source, copy, regionPath, genericPath, after);
+            if (final != null && JEquality.Same(At(final, p), current)) kept.Add(p);
+        }
+        return kept;
+    }
+
+    /// <summary>
     /// The region's own values that the edit makes equal to the generic's (or that the generic no longer has, for a null):
     /// the save of the region removes them, so they are shown as a change to nothing. A whole unit (x-as-whole) counts when
     /// all of it equals the generic's.
@@ -194,7 +223,7 @@ public static class ImpactChecker
         var wasEqual = WholeUnits.EqualToGeneric(doc, oldPool, oldFinal).ToHashSet(StringComparer.Ordinal);
         foreach (var unit in WholeUnits.EqualToGeneric(doc, newPool, newFinal))
             if (!wasEqual.Contains(unit))
-                rows.Add(new ImpactChange(GenericPath(unit, newFinal, oldFinal, generic, doc), unit, Text(At(doc, unit)), ""));
+                rows.Add(new ImpactChange(GenericPath(unit, newFinal, oldFinal, generic, doc), unit, Text(At(oldFinal, unit)), ""));
 
         var before = ConfigSaver.PrunePlan(ProvenanceBuilder.Build(oldPool, doc, oldFinal)).Select(p => string.Join("/", p)).ToHashSet(StringComparer.Ordinal);
         foreach (var steps in ConfigSaver.PrunePlan(ProvenanceBuilder.Build(newPool, doc, newFinal)))
