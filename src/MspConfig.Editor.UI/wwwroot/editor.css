@@ -266,3 +266,9 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .diff-del { background: color-mix(in srgb, var(--t-a31515) 16%, transparent); }
 .diff-add { background: color-mix(in srgb, var(--t-1d6b2f) 18%, transparent); }
 .diff-skip { text-align: center; color: var(--t-5a4a14); padding: 2px 8px; font-style: italic; background: var(--b-eef1f5); }
+
+/* acknowledged issues */
+.issues-ack-switch { display: inline-flex; margin: 4px 8px; }
+.issue .goto.ack { color: var(--t-6b7280, #8a919c); }
+.issue .goto.ack.on { color: #2e7d32; font-weight: bold; }
+.issue.acked { opacity: .6; }

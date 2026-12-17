@@ -248,6 +248,14 @@ public sealed class WorkspaceService
     /// <summary>Tells the views that the open columns changed (they re-render; the address bar follows).</summary>
     public void NotifyChanged() => Changed?.Invoke();
 
+    /// <summary>Acknowledges an issue of the open file (or takes that back): it is hidden and no longer blocks a save.</summary>
+    public void Acknowledge(Issue issue, bool acknowledged)
+    {
+        if (Current is not { } cur) return;
+        ConfigOpener.Acks.Set(cur.Entry.Path, issue, acknowledged);
+        Changed?.Invoke();
+    }
+
     /// <summary>Selects a file and opens its columns along a path ("/" separated keys) once it is loaded.</summary>
     public void SelectAt(Workspace w, FileEntry file, string path)
     {
@@ -451,6 +459,7 @@ public sealed class WorkspaceService
 
     private void SelectCore(Workspace w, FileEntry? file)
     {
+        ConfigOpener.Acks.Scope = w.Label;
         _pendingPath = null;
         PendingSelect = null;
         LastSave = null;

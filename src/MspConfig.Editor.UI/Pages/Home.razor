@@ -72,6 +72,7 @@
     private bool _fsa;
     private bool _sideOpen = true;
 
+    private const string AckKey = "msp-config-editor-acked";
     private const string FoldedKey = "msp-config-editor-folded", SideKey = "msp-config-editor-side";
 
     private void ToggleSide()
@@ -115,6 +116,15 @@
             }
         }
         catch (Exception) { }
+        try
+        {
+            // the acknowledged issues come back too
+            if (await Js.InvokeAsync<string?>("localStorage.getItem", AckKey) is { Length: > 0 } acks
+                && System.Text.Json.JsonSerializer.Deserialize<string[]>(acks) is { } ackKeys)
+                MspConfig.Core.Documents.ConfigOpener.Acks.Load(ackKeys);
+        }
+        catch (Exception) { }
+        MspConfig.Core.Documents.ConfigOpener.Acks.Changed += OnAcksChanged;
         // what to come back to: the address bar (a reload keeps it), else the last visit; read before anything else
         // can change the address
         var q = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
@@ -240,10 +250,16 @@
         try { await Js.InvokeVoidAsync("localStorage.setItem", LastKey, json); } catch (Exception) { }
     }
 
+    private void OnAcksChanged()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(MspConfig.Core.Documents.ConfigOpener.Acks.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        _ = Js.InvokeVoidAsync("localStorage.setItem", AckKey, json).AsTask().ContinueWith(_ => { }); // no storage: it just is not remembered
+    }
+
     private void OnChanged() { _ = RememberAsync(); _ = InvokeAsync(StateHasChanged); }
 
     // new field hints: redraw the open columns too
     private void OnSchemaChanged() { Service.NotifyChanged(); _ = InvokeAsync(StateHasChanged); }
 
-    public void Dispose() { Service.Changed -= OnChanged; Schema.Changed -= OnSchemaChanged; }
+    public void Dispose() { MspConfig.Core.Documents.ConfigOpener.Acks.Changed -= OnAcksChanged; Service.Changed -= OnChanged; Schema.Changed -= OnSchemaChanged; }
 }

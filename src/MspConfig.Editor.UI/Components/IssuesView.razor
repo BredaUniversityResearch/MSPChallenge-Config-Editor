@@ -1,21 +1,34 @@
 @inject WorkspaceService Service
-@if (Config.Issues.Count == 0)
+@{
+    var acked = Config.Issues.Count(Config.IsAcknowledged);
+    var shown = Config.Issues.Where(i => ShowAcknowledged || !Config.IsAcknowledged(i)).OrderBy(i => i.Severity).ToList();
+}
+@if (acked > 0)
 {
-    <p class="muted">No issues.</p>
+    <label class="switch issues-ack-switch" title="Acknowledged issues are hidden and do not block saving">
+        <input type="checkbox" checked="@ShowAcknowledged" @onchange="e => ShowAcknowledged = (bool)e.Value!" /> show acknowledged (@acked)
+    </label>
+}
+@if (shown.Count == 0)
+{
+    <p class="muted">@(Config.Issues.Count == 0 ? "No issues." : "No open issues.")</p>
 }
 else
 {
     <div class="issues-list">
-        @foreach (var i in Config.Issues.OrderBy(i => i.Severity))
+        @foreach (var i in shown)
         {
-            <div class="issue @i.Severity.ToString().ToLowerInvariant()">
+            var ack = Config.IsAcknowledged(i);
+            <div class="issue @i.Severity.ToString().ToLowerInvariant() @(ack ? "acked" : "")">
                 <button class="goto" title="Go to the field" disabled="@(i.Path.Length == 0)" @onclick="() => OnOpen.InvokeAsync(i)">&#8599;</button>
+                <button class="goto ack @(ack ? "on" : "")" title="@(ack ? "Acknowledged: click to show it as an issue again" : "Acknowledge: known and not to be fixed; hide it")"
+                        @onclick="() => Service.Acknowledge(i, !ack)">&#10003;</button>
                 <div class="issue-main">
                     <span class="sev">@i.Severity.ToString().ToLowerInvariant()</span>
                     <span class="issue-code">@i.Code</span>
                     <span class="path issue-path">@i.Path</span>
                     <span class="issue-msg">@i.Message</span>
-                    @if (i.Suggested != null && Service.CanEdit && Service.Edit is { IsGeneric: true })
+                    @if (!ack && i.Suggested != null && Service.CanEdit && Service.Edit is { IsGeneric: true })
                     {
                         <button class="btn apply" title="Make this the generic value (unsaved until you save)" @onclick="() => Service.ApplySuggestion(i)">Apply</button>
                     }
@@ -28,4 +41,6 @@ else
 @code {
     [Parameter, EditorRequired] public OpenedConfig Config { get; set; } = null!;
     [Parameter] public EventCallback<Issue> OnOpen { get; set; }
+    /// <summary>Kept for the session, not per file.</summary>
+    private static bool ShowAcknowledged { get; set; }
 }

@@ -67,7 +67,7 @@ public static class ConfigSaver
         DateTime? now = null, CancellationToken ct = default, ImpactReport? impact = null, bool prune = true)
     {
         var none = Array.Empty<string>();
-        var errors = s.Opened.Issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
+        var errors = s.Opened.Open.Where(i => i.Severity == IssueSeverity.Error).ToList();
         if (errors.Count > 0)
             return new SaveResult(SaveStatus.Blocked, $"{errors.Count} error(s) must be fixed before saving.", none, errors);
 

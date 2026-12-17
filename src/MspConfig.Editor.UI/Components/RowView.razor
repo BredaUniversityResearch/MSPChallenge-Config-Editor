@@ -191,11 +191,11 @@
 
     private void ApplyFix(Issue issue) { _menu = false; Service.ApplySuggestion(issue); }
 
-    private List<Issue> RowIssues => Path == null ? new() : (Service.Current?.Issues.Where(i => i.Path == Path && i.Severity != IssueSeverity.Info).OrderBy(i => i.Severity).ToList() ?? new());
+    private List<Issue> RowIssues => Path == null ? new() : (Service.Current?.Open.Where(i => i.Path == Path && i.Severity != IssueSeverity.Info).OrderBy(i => i.Severity).ToList() ?? new());
     private Issue? Problem => Path == null ? null
-        : Service.Current?.Issues.FirstOrDefault(i => i.Severity == IssueSeverity.Error && i.Path == Path);
+        : Service.Current?.Open.FirstOrDefault(i => i.Severity == IssueSeverity.Error && i.Path == Path);
     private bool ProblemBelow => Path != null && !IsLeaf
-        && Service.Current?.Issues.Any(i => i.Severity == IssueSeverity.Error && i.Path.StartsWith(Path + "/", StringComparison.Ordinal)) == true;
+        && Service.Current?.Open.Any(i => i.Severity == IssueSeverity.Error && i.Path.StartsWith(Path + "/", StringComparison.Ordinal)) == true;
     private string ParentPath => Path![..Path!.LastIndexOf('/')];
     private enum Ctl { Text, Bool, Select, Flag, Color }
     private static readonly Regex IntegerRx = new(@"^-?(0|[1-9]\d*)$", RegexOptions.Compiled);

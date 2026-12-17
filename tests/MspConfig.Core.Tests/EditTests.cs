@@ -214,6 +214,26 @@ public class SaveTests
     }
 
     [Fact]
+    public async Task Acknowledged_errors_do_not_block_the_save_and_are_not_counted()
+    {
+        var store = new MemoryConfigStore().Add("gen.json", Generic)
+            .Add("r.json", """{"metadata":{"parent":"gen"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_name":"A","//scriban_x":1}]}}""");
+        var (set, s) = await EditTests.Open(store: store);
+        var first = (await ConfigSaver.SaveAsync(s, set)).Blocking!.ToList();
+        var acks = ConfigOpener.Acks;
+        var scope = acks.Scope;
+        try
+        {
+            foreach (var i in first) acks.Set(s.Entry.Path, i, true);
+            Assert.Equal(0, s.Opened.Count(IssueSeverity.Error));
+            Assert.False((await ConfigSaver.SaveAsync(s, set)).Status == SaveStatus.Blocked);
+            acks.Set(s.Entry.Path, first[0], false);
+            Assert.Equal(SaveStatus.Blocked, (await ConfigSaver.SaveAsync(s, set)).Status);
+        }
+        finally { foreach (var i in first) acks.Set(s.Entry.Path, i, false); acks.Scope = scope; }
+    }
+
+    [Fact]
     public async Task Saving_twice_without_changes_keeps_the_same_content_and_a_second_save_is_clean()
     {
         var (set, s) = await EditTests.Open();

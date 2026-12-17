@@ -29,13 +29,21 @@ public sealed class OpenedConfig
     public JObject? Pool { get; init; }
     public List<Issue> Issues { get; } = new();
 
-    public int Count(IssueSeverity s) => Issues.Count(i => i.Severity == s);
+    public bool IsAcknowledged(Issue i) => ConfigOpener.Acks.Contains(Entry.Path, i);
+    /// <summary>The issues that are not acknowledged.</summary>
+    public IEnumerable<Issue> Open => Issues.Where(i => !IsAcknowledged(i));
+
+    /// <summary>Counts the issues that are not acknowledged.</summary>
+    public int Count(IssueSeverity s) => Open.Count(i => i.Severity == s);
 }
 
 public static class ConfigOpener
 {
     /// <summary>The schema the values are checked against when a config is opened or edited; null: no value checks.</summary>
     public static Core.Schema.FieldSchema? Schema { get; set; }
+
+    /// <summary>The issues the user acknowledged.</summary>
+    public static IssueAcks Acks { get; } = new();
 
     public static async Task<OpenedConfig> OpenAsync(ConfigSet set, FileEntry entry, CancellationToken ct = default, bool validate = true)
     {

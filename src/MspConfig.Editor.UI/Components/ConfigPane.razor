@@ -48,7 +48,7 @@
                         </button>
                     }
                     <button class="tab @(overlay == "issues" ? "on" : "")" @onclick='() => Toggle("issues")'>
-                        Issues @if (cur != null && cur.Issues.Count > 0) { <span class="count @(cur.Count(IssueSeverity.Error) > 0 ? "err" : "")">@cur.Issues.Count</span> }
+                        Issues @if (cur != null && cur.Open.Any()) { <span class="count @(cur.Count(IssueSeverity.Error) > 0 ? "err" : "")">@cur.Open.Count()</span> }
                     </button>
                 }
             </span>
