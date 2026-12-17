@@ -1,0 +1,49 @@
+@using MspConfig.Core.Editing
+
+@* A side-by-side comparison of two texts (the JSON before and after a change), over the page. *@
+<div class="overlay-back diff-back" @onclick="OnClose"></div>
+<div class="overlay diff-overlay">
+    <div class="overlay-head">
+        <strong>@Title</strong>
+        <button class="btn" @onclick="OnClose">&times;</button>
+    </div>
+    <div class="overlay-body">
+        <table class="diff-table">
+            <thead><tr><th>Before</th><th>After</th></tr></thead>
+            <tbody>
+                @foreach (var row in _rows)
+                {
+                    if (row.Kind == DiffKind.Skipped)
+                    {
+                        <tr><td colspan="2" class="diff-skip">&hellip; @row.Left &hellip;</td></tr>
+                    }
+                    else
+                    {
+                        <tr>
+                            <td class="@(row.Kind is DiffKind.Removed or DiffKind.Changed ? "diff-del" : "")"><pre>@row.Left</pre></td>
+                            <td class="@(row.Kind is DiffKind.Added or DiffKind.Changed ? "diff-add" : "")"><pre>@row.Right</pre></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Before { get; set; } = "";
+    [Parameter, EditorRequired] public string After { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<DiffRow> _rows = Array.Empty<DiffRow>();
+    private string? _for;
+
+    protected override void OnParametersSet()
+    {
+        var key = Before + "\u0000" + After;
+        if (key == _for) return;
+        _for = key;
+        _rows = TextDiff.Compare(Before, After);
+    }
+}

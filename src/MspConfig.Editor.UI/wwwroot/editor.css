@@ -197,7 +197,7 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .impact-table th { text-align: left; padding: 3px 8px; font-weight: 600; border-bottom: 1px solid var(--b-d5dae1); }
 .impact-table td { padding: 3px 8px; vertical-align: top; border-bottom: 1px solid var(--b-e6e9ee); }
 .impact-table td.path { white-space: nowrap; font-family: monospace; }
-.impact-table td:nth-child(3), .impact-table td:nth-child(4) { width: 38%; }
+.impact-table td:nth-child(3), .impact-table td:nth-child(4) { width: 36%; }
 .impact-table pre { margin: 0; max-height: 14em; overflow: auto; font-size: 11.5px; white-space: pre-wrap; word-break: break-word; text-decoration: none; }
 .impact-table .goto { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: var(--t-1a4fa0); border-radius: 4px; }
 .impact-table .goto:disabled { visibility: hidden; }
@@ -254,3 +254,14 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .region-title:hover .burger { visibility: visible; }
 .region-title .cap { flex: 0 0 auto; max-width: 100%; min-width: 6em; }
 .region-title .burger { order: 99; flex: none; width: 20px; text-align: center; padding: 0; }
+
+/* the side-by-side diff opened from the impact table, over the impact overlay */
+.diff-back { z-index: 90; }
+.diff-overlay { z-index: 91; width: min(1100px, 94vw); max-width: 94vw; inset: 6% auto auto 50%; max-height: 88vh; }
+.diff-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.diff-table th { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--b-d5dae1); }
+.diff-table td { padding: 0 8px; vertical-align: top; width: 50%; }
+.diff-table pre { margin: 0; font-size: 11.5px; white-space: pre-wrap; word-break: break-all; min-height: 1.2em; }
+.diff-del { background: color-mix(in srgb, var(--t-a31515) 16%, transparent); }
+.diff-add { background: color-mix(in srgb, var(--t-1d6b2f) 18%, transparent); }
+.diff-skip { text-align: center; color: var(--t-5a4a14); padding: 2px 8px; font-style: italic; background: var(--b-eef1f5); }

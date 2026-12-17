@@ -2,7 +2,7 @@
 
 @* The changes of one file as Path / Before / After; a value that the schema treats as a whole is one row with its JSON. *@
 <table class="impact-table">
-    <thead><tr><th></th><th>Path</th><th>Before</th><th>After</th></tr></thead>
+    <thead><tr><th></th><th>Path</th><th>Before</th><th>After</th><th>Diff</th></tr></thead>
     <tbody>
         @foreach (var c in Changes)
         {
@@ -14,12 +14,19 @@
                     @if (c.New == "") { <span class="muted" title="The value equals the generic's: the region save removes it from the region file">(removed from the file)</span> }
                     else { <pre class="val-new">@c.New</pre> }
                 </td>
+                <td><button class="goto" title="Compare before and after side by side" @onclick="() => _diff = c">&#8689;</button></td>
             </tr>
         }
     </tbody>
 </table>
+@if (_diff is { } d)
+{
+    <DiffView Title="@(d.GenericPath ?? d.RegionPath)" Before="@d.Old" After="@d.New" OnClose="() => _diff = null" />
+}
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<ImpactChange> Changes { get; set; } = Array.Empty<ImpactChange>();
     [Parameter] public EventCallback<string> OnOpen { get; set; }
+
+    private ImpactChange? _diff;
 }
