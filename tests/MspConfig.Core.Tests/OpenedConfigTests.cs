@@ -268,4 +268,35 @@ public class OverrideIndexTests
         var o = await ConfigOpener.OpenAsync(set, set.Find("r.json")!);
         Assert.Equal("metadata/parent", o.Issues.First(i => i.Code == "parent_missing").Path);
     }
+
+    private static string Reg(string n, string layer, string? @short) =>
+        "{\"metadata\":{\"parent\":\"gen\",\"region\":\"" + n + "\"},\"datamodel\":{\"meta\":[{\"msp_config_generic_name\":\"A\",\"layer_name\":\"" +
+        layer + "\"" + (@short == null ? "" : ",\"layer_short\":\"" + @short + "\"") + "}]}}";
+
+    [Fact]
+    public async Task A_value_most_regions_set_differently_is_suggested_for_the_generic()
+    {
+        var store = new MemoryConfigStore().Add("gen.json", Generic).Add("r1.json", Reg("r1", "A_1", "x"))
+            .Add("r2.json", Reg("r2", "A_2", "x")).Add("r3.json", Reg("r3", "A_3", null));
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var idx = await OverrideIndex.BuildAsync(set, set.Find("gen.json")!, P(Generic));
+        var c = idx.CommonValues().Single(x => x.Path == "datamodel/meta/0/layer_short");
+        Assert.Equal(2, c.Count);
+        Assert.Equal(1, c.GenericCount);
+        Assert.Equal(3, c.Total);
+    }
+
+    [Fact]
+    public async Task A_tie_gives_no_suggestion()
+    {
+        var store = new MemoryConfigStore().Add("gen.json", Generic).Add("r1.json", Reg("r1", "A_1", "x"))
+            .Add("r2.json", Reg("r2", "A_2", null)).Add("r3.json", Reg("r3", "A_3", null));
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var idx = await OverrideIndex.BuildAsync(set, set.Find("gen.json")!, P(Generic));
+        Assert.Empty(idx.CommonValues());
+    }
 }

@@ -457,6 +457,19 @@ public sealed class WorkspaceService
         finally { w.OverrideBuilds.Remove(path); }
     }
 
+    /// <summary>A warning for each value that most regions set differently from the generic.</summary>
+    private static void AddCommonValueIssues(OpenedConfig opened, OverrideIndex index)
+    {
+        opened.Issues.RemoveAll(i => i.Code == "common_override");
+        foreach (var c in index.CommonValues())
+        {
+            var text = JsonWriter.Compact(c.Value);
+            if (text.Length > 60) text = text[..57] + "...";
+            opened.Issues.Add(new Issue(IssueSeverity.Warning, "common_override", c.Path,
+                $"{c.Count} of {c.Total} regions set {text}, {c.GenericCount} keep the generic value: consider making it the generic value."));
+        }
+    }
+
     private async Task BuildOverridesAsync(Workspace w, OpenedConfig opened, int version, JObject? doc = null)
     {
         try
@@ -476,6 +489,7 @@ public sealed class WorkspaceService
             if (task.IsCompleted) w.OverrideBuilds.Remove(path); // finished synchronously (no regions)
             var index = await task;
             if (version != _openVersion) return;
+            AddCommonValueIssues(opened, index);
             Columns?.SetOverrides(index);
         }
         catch (Exception e) when (e is not OperationCanceledException)
