@@ -652,6 +652,22 @@ public sealed class WorkspaceService
             return;
         }
         w.Classifying = ClassifyInBackgroundAsync(w);
+        if (store is IRemoteChecks) _ = WatchDiskAsync(w);
+    }
+
+    /// <summary>
+    /// A server folder is compared with the disk every few seconds (one small listing). A browser folder is checked when
+    /// the tab gets the focus again instead: listing it goes through the page itself.
+    /// </summary>
+    private async Task WatchDiskAsync(Workspace w)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(w.Cancel.Token))
+                if (SelectedWorkspace == w) await CheckDiskAsync();
+        }
+        catch (OperationCanceledException) { /* the root was closed */ }
     }
 
     /// <summary>Selects a file at a path once the folder is classified (a file may need its parents classified).</summary>
