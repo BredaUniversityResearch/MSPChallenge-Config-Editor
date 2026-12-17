@@ -68,13 +68,17 @@
     }
     @if (_error != null && !Inline) { <span class="err-text" title="@_error">!</span> }
     @if (ViewTree.CanOpen(Row)) { <span class="arrow">›</span> }
-    @if (IsLeaf || _la != null)
+    @if (IsLeaf || _la != null || Fix != null)
     {
         <button class="burger" title="Actions" @onclick="OpenMenu" @onclick:stopPropagation>&#8942;</button>
         @if (_menu)
         {
             <div class="menu-backdrop" @onclick="CloseMenu" @onclick:stopPropagation></div>
             <div class="menu" style="@MenuStyle" @onclick:stopPropagation>
+                @if (Fix is { } fix && Service.CanEdit && Service.Edit is { IsGeneric: true })
+                {
+                    <button title="@fix.Message" @onclick="() => ApplyFix(fix)">Apply fix</button>
+                }
                 @if (_la is { IsList: true })
                 {
                     <button @onclick="AddItem">@(IsLayers ? "Add layer" : _la.IsRestriction ? "Add restriction" : "Add item")</button>
@@ -181,6 +185,11 @@
     private string? ItemLabelKey => Path is { } p && p.Contains('/') ? Schema.Lookup(ParentPath)?.ItemLabel : null;
     private string Tip => Problem != null ? Problem.Message + "\n" + Full : Full;
     // the issues (errors first) listed for exactly this field
+    /// <summary>An issue of this row that comes with a value to apply (the common value of the regions).</summary>
+    private Issue? Fix => RowIssues.FirstOrDefault(i => i.Suggested != null);
+
+    private void ApplyFix(Issue issue) { _menu = false; Service.ApplySuggestion(issue); }
+
     private List<Issue> RowIssues => Path == null ? new() : (Service.Current?.Issues.Where(i => i.Path == Path && i.Severity != IssueSeverity.Info).OrderBy(i => i.Severity).ToList() ?? new());
     private Issue? Problem => Path == null ? null
         : Service.Current?.Issues.FirstOrDefault(i => i.Severity == IssueSeverity.Error && i.Path == Path);
