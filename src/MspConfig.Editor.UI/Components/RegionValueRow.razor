@@ -8,6 +8,7 @@
 }
 <div class="row @(pending != null ? "pending-row" : "") @(Linked ? "nav" : "")" title="@Value.RegionPath">
     <span class="cap link" title="Open @Value.RegionPath at this value" @onclick="OpenRegion">@Value.RegionName</span>
+    @if (MatchesSuggestion) { <span class="chip c-ok" title="This style is the one suggested as the generic value">matches suggestion</span> }
     @if (Value.Kind == RegionValueKind.Overridden) { <span class="chip c-over" title="The region sets its own value">overridden</span> }
     else if (Value.Kind == RegionValueKind.Null) { <span class="chip c-none" title="The region switches the generic value off">none</span> }
     @if (_field?.OverridableForced == true && Value.Kind is RegionValueKind.Overridden or RegionValueKind.Null)
@@ -51,16 +52,7 @@
 </div>
 @if (StyleFields is { } fields)
 {
-    var generic = Service.Edit?.Find(GenericPath)?.Value as JObject;
-    <div class="style-fields">
-        @foreach (var f in fields)
-        {
-            var same = generic?.Get(f.Key) is { } g && JsonWriter.Compact(g) == JsonWriter.Compact(f.Value);
-            <div class="sf @(same ? "" : "diff")" title="@(same ? "Same as the generic" : "Differs from the generic: " + (generic?.Get(f.Key) is { } gv ? JsonWriter.Compact(gv) : "(not set)"))">
-                <span class="sf-key">@f.Key</span><span class="sf-val">@ViewTree.Summary(f.Value)</span>
-            </div>
-        }
-    </div>
+    <StyleFieldList Fields="fields" />
 }
 @if (pending != null)
 {
@@ -79,6 +71,10 @@
     // a layer_type entry is shown with its fields: the style a moderator compares between the regions
     private IEnumerable<KeyValuePair<string, JNode>>? StyleFields =>
         Value.Value is JObject o && Regex.IsMatch(GenericPath, @"/layer_type/\d+$") ? o.Items : null;
+
+    private bool MatchesSuggestion =>
+        StyleFields != null && Service.Current?.Issues.FirstOrDefault(i => i.Code == "common_override" && i.Path == GenericPath)?.Suggested is { } sug
+        && JsonWriter.Compact(sug) == JsonWriter.Compact(Value.Value!);
 
     private enum Ctl { Text, Bool, Select, Flag }
     private static readonly Regex NumberRx = new(@"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$", RegexOptions.Compiled);

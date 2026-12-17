@@ -230,5 +230,5 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .style-fields .sf { display: flex; gap: 8px; font-size: 12px; line-height: 17px; }
 .style-fields .sf-key { flex: 0 0 45%; color: var(--t-6b7686); overflow: hidden; text-overflow: ellipsis; }
 .style-fields .sf-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.style-fields .sf.diff .sf-val { font-weight: 600; color: var(--t-8a5a00); }
 .btn.apply { margin-left: 8px; }
+.chip.c-ok { background: var(--b-e7f7ea); color: var(--t-1d6b2f); }

@@ -1,3 +1,5 @@
+@inject WorkspaceService Service
+@using System.Text.RegularExpressions
 @inject SchemaService Schema
 <div class="col @(Folded ? "folded" : "") @(Folded && Pinned ? "open" : "") @(IsLast && !Folded ? "last" : "")">
   @if (Folded)
@@ -23,6 +25,11 @@
     <div class="col-rows">
         @if (Column.Overrides is { } list)
         {
+            @if (Regex.IsMatch(Column.Prefix, @"/layer_type/\d+$") && Service.Edit?.Find(Column.Prefix)?.Value is JObject gen)
+            {
+                <div class="row generic-row"><span class="cap">generic</span><span class="chip c-generic">this file</span></div>
+                <StyleFieldList Fields="gen.Items" />
+            }
             @foreach (var o in list)
             {
                 <RegionValueRow Value="o" GenericPath="@Column.Prefix" OnOpenRegion="OnOpenRegion" />

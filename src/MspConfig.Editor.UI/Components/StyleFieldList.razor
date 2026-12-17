@@ -1,0 +1,11 @@
+@* the fields of a layer_type style, one per line (shown as a whole, without a per-field comparison) *@
+<div class="style-fields">
+    @foreach (var f in Fields)
+    {
+        <div class="sf"><span class="sf-key">@f.Key</span><span class="sf-val">@ViewTree.Summary(f.Value)</span></div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<KeyValuePair<string, JNode>> Fields { get; set; } = null!;
+}
