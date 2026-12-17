@@ -1,5 +1,5 @@
 @inject SchemaService Schema
-<div class="col @(Folded ? "folded" : "") @(Folded && Pinned ? "open" : "") @(IsLast && !Folded ? "last" : "")">
+<div class="col @(Folded ? "folded" : "") @(Folded && Pinned ? "open" : "") @(IsLast && !Folded ? "last" : "") @(IsLast && Column.Overrides != null ? "region-values" : "")">
   @if (Folded)
   {
     <div class="col-strip" @onclick="OnTogglePin" title="@Column.Title (click to open)"><span>@Column.Title@(Column.Selected != null ? " › " + Column.Selected : "")</span></div>

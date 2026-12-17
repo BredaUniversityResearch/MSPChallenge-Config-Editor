@@ -109,7 +109,7 @@
             @for (var c = 0; c < cols.Columns.Count; c++)
             {
                 var index = c;
-                var folded = FoldedColumns(cols.Columns.Count);
+                var folded = FoldedColumns(cols.Columns.Count, cols.Columns[^1].Overrides != null);
                 <ColumnList Column="cols.Columns[index]" ShowLabels="cur.ShowLabels" GenericName="@cur.Chain.LastOrDefault()"
                             HideGeneric="_hideGeneric" Folded="folded.Contains(index)" Pinned="_pinned == index" IsLast="index == cols.Columns.Count - 1"
                             CanFold="index < cols.Columns.Count - 1" OnFold="() => Fold(index)" OnTogglePin="() => TogglePin(index)" Overrides="cols.Overrides"
@@ -178,7 +178,7 @@
         r.RemovedPaths.Count == 0 ? r.Message : r.Message + "\nRemoved (equal to the generic):\n" + string.Join("\n", r.RemovedPaths.Take(30));
 
     // must match .col / .col.folded in editor.css
-    private const int ColWidth = 360, StripWidth = 40;
+    private const int ColWidth = 360, StripWidth = 40, RegionColWidth = 520;
     private int _width;
     private readonly HashSet<int> _manual = new(); // columns the user folded by hand (not kept)
     private string? _manualFor;
@@ -197,14 +197,14 @@
     /// The columns shown as a strip: the ones folded by hand, plus (with "fold columns") the first ones that have to fold so
     /// that the rest fits. The last column never folds; it takes the room that is left.
     /// </summary>
-    private HashSet<int> FoldedColumns(int columns)
+    private HashSet<int> FoldedColumns(int columns, bool regionValuesLast)
     {
         var key = Service.SelectedFile?.Path;
         if (key != _manualFor) { _manual.Clear(); _manualFor = key; }
         var set = _manual.Where(i => i < columns - 1).ToHashSet();
         if (_fold && _width > 0)
         {
-            var total = (columns - set.Count) * ColWidth + set.Count * StripWidth;
+            var total = (columns - 1 - set.Count) * ColWidth + set.Count * StripWidth + (regionValuesLast ? RegionColWidth : ColWidth);
             for (var i = 0; i < columns - 1 && total > _width; i++)
                 if (set.Add(i)) total -= ColWidth - StripWidth;
         }
