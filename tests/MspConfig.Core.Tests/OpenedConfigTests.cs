@@ -365,4 +365,20 @@ public class OverrideIndexTests
         Assert.True(s.Undo());
         Assert.Contains("""{"lineColor":"#111","lineWidth":1}""", Compact(s.Document));
     }
+
+    [Fact]
+    public async Task Refresh_reads_the_stamp_and_the_kind_of_a_file_that_changed_on_disk()
+    {
+        var store = new MemoryConfigStore().Add("gen.json", """{"metadata":{"data_model_hash":"h"},"datamodel":{"meta":[{"msp_config_generic_name":"A"}]}}""");
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var entry = set.Find("gen.json")!;
+        var before = (entry.Size, entry.LastModified);
+        await store.WriteAtomicAsync("gen.json", System.Text.Encoding.UTF8.GetBytes("""{"metadata":{"data_model_hash":"h"},"datamodel":{"meta":[{"msp_config_generic_name":"A"},{"msp_config_generic_name":"B"}]}}"""), null);
+        await set.RefreshAsync(entry);
+        Assert.NotEqual(before.Size, entry.Size);
+        Assert.Equal(await store.GetLastModifiedAsync("gen.json"), entry.LastModified);
+        Assert.Equal(ConfigKind.Generic, entry.Kind);
+    }
 }

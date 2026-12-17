@@ -13,7 +13,8 @@
         <div class="btn-row">
             @if (r.Status == SaveStatus.Conflict)
             {
-                <button class="btn" @onclick="() => Service.SaveAsync(true)">Overwrite</button>
+                <button class="btn" title="Throw the unsaved changes away and read the file from disk again" @onclick="Service.ReloadDiscardAsync">Reload and discard changes</button>
+                <button class="btn" title="Write the changes over what is on disk now" @onclick="() => Service.SaveAsync(true)">Overwrite</button>
             }
             <button class="btn" @onclick="Service.ClearSave">Close</button>
         </div>

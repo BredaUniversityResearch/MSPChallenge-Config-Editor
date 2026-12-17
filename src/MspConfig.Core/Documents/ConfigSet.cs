@@ -62,6 +62,15 @@ public sealed class ConfigSet(IConfigStore store, long maxClassifySize = 8 * 102
         }
     }
 
+    /// <summary>Reads the file's stamp (size, modified time) and its kind again, after it changed outside the editor.</summary>
+    public async Task RefreshAsync(FileEntry e, CancellationToken ct = default)
+    {
+        e.Size = (await Store.ReadAsync(e.Path, ct)).Length;
+        e.LastModified = await Store.GetLastModifiedAsync(e.Path, ct);
+        e.Status = ClassifyStatus.Pending;
+        await ClassifyAsync(e, ct);
+    }
+
     public async Task ClassifyAsync(FileEntry e, CancellationToken ct = default)
     {
         e.Message = "";

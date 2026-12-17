@@ -330,6 +330,29 @@ public sealed class WorkspaceService
         await OpenCurrentAsync(w, file);
     }
 
+    /// <summary>After a conflict: throws the unsaved changes away and reads the file as it is on disk now.</summary>
+    public async Task ReloadDiscardAsync()
+    {
+        if (SelectedWorkspace is not { } w || SelectedFile is not { } file || SaveBusy) return;
+        try
+        {
+            // the stamp of the file is the one of the disk now, so that the next save is not a conflict again
+            await w.Set.RefreshAsync(file);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            LastSave = new SaveResult(SaveStatus.Failed, "The file could not be read again: " + e.Message, Array.Empty<string>(), Array.Empty<Issue>());
+            Changed?.Invoke();
+            return;
+        }
+        LastSave = null;
+        Edit = null;
+        PendingRegion = null;
+        PendingGeneric = null;
+        ResetImpact();
+        await ReloadCurrentAsync(w);
+    }
+
     public void Select(Workspace w, FileEntry? file)
     {
         if (Guard(w, file, null)) return;
