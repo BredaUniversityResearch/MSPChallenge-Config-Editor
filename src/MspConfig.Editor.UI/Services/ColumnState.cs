@@ -75,7 +75,7 @@ public sealed class ColumnState
         if (!wholeStyle && Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) != true) return;
         Columns.RemoveRange(column + 1, Columns.Count - column - 1);
         col.Selected = row.Key;
-        Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
+        Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides!.ValuesAt(path)));
     }
 
     /// <summary>Opens the columns along a "/" separated path of keys; false when a key is not found (the rest is skipped).</summary>
