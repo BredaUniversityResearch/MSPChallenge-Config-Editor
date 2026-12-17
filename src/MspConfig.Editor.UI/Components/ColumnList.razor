@@ -25,30 +25,20 @@
     <div class="col-rows">
         @if (Column.Overrides is { } list)
         {
-            @if (Regex.IsMatch(Column.Prefix, @"/layer_type/\d+$") && Service.Edit?.Find(Column.Prefix)?.Value is JObject gen)
+            @if (Service.Edit?.Find(Column.Prefix)?.Value is { } genericValue)
             {
-                <div class="row generic-row"><span class="cap">generic</span><span class="chip c-generic">this file</span></div>
-                <StyleFieldList Fields="gen.Items" />
+                <div class="row region-head"><span class="cap">generic</span><span class="chip c-generic">this file</span></div>
+                <StyleFieldList Fields="GenericFields(genericValue)" />
             }
-            @if (ColumnState.IsStyle(Column.Prefix) && Overrides != null)
+            @foreach (var o in list)
             {
-                @foreach (var o in list)
+                <div class="row region-head" title="@o.RegionPath">
+                    <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(o)">@o.RegionName</span>
+                    @if (MatchesSuggestion(o)) { <span class="chip c-ok" title="This is the value suggested as the generic one">matches suggestion</span> }
+                </div>
+                @foreach (var f in FieldValues(o))
                 {
-                    <div class="row region-head" title="@o.RegionPath">
-                        <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(o)">@o.RegionName</span>
-                        @if (MatchesSuggestion(o)) { <span class="chip c-ok" title="This style is the one suggested as the generic value">matches suggestion</span> }
-                    </div>
-                    @foreach (var f in FieldValues(o))
-                    {
-                        <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@(Column.Prefix + "/" + f.Key)" OnOpenRegion="OnOpenRegion" />
-                    }
-                }
-            }
-            else
-            {
-                @foreach (var o in list)
-                {
-                    <RegionValueRow Value="o" GenericPath="@Column.Prefix" OnOpenRegion="OnOpenRegion" />
+                    <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@f.Path" OnOpenRegion="OnOpenRegion" />
                 }
             }
         }
@@ -88,21 +78,26 @@
     [Parameter, EditorRequired] public ColumnState.Column Column { get; set; } = null!;
     // the fields of one region's style as single values (each one editable like any region value), cached per column
     private ColumnState.Column? _fieldsFor;
-    private Dictionary<string, List<KeyValuePair<string, RegionValue>>> _fields = new();
+    private Dictionary<string, List<(string Key, string Path, RegionValue Value)>> _fields = new();
+    private IEnumerable<KeyValuePair<string, JNode>> GenericFields(JNode value) =>
+        value is JObject o ? o.Items : new List<KeyValuePair<string, JNode>> { new(LastKey, value) };
 
-    private List<KeyValuePair<string, RegionValue>> FieldValues(RegionValue region)
+    private string LastKey => Column.Prefix[(Column.Prefix.LastIndexOf('/') + 1)..];
+
+    // what a region section holds: a style entry (layer_type/N) one row per field, anything else the one value
+    private List<(string Key, string Path, RegionValue Value)> FieldValues(RegionValue region)
     {
-        if (!ReferenceEquals(_fieldsFor, Column) || !_fields.ContainsKey(region.RegionPath))
+        if (!ReferenceEquals(_fieldsFor, Column)) { _fieldsFor = Column; _fields = new(); }
+        if (_fields.TryGetValue(region.RegionPath, out var cached)) return cached;
+        var list = new List<(string, string, RegionValue)>();
+        if (ColumnState.IsStyle(Column.Prefix) && Overrides != null && region.Value is JObject style)
         {
-            if (!ReferenceEquals(_fieldsFor, Column)) { _fieldsFor = Column; _fields = new(); }
-            var list = new List<KeyValuePair<string, RegionValue>>();
-            if (region.Value is JObject style)
-                foreach (var key in style.Keys)
-                    if (Overrides!.ValuesAt(Column.Prefix + "/" + key).FirstOrDefault(v => v.RegionPath == region.RegionPath) is { } v)
-                        list.Add(new(key, v));
-            _fields[region.RegionPath] = list;
+            foreach (var key in style.Keys)
+                if (Overrides.ValuesAt(Column.Prefix + "/" + key).FirstOrDefault(v => v.RegionPath == region.RegionPath) is { } v)
+                    list.Add((key, Column.Prefix + "/" + key, v));
         }
-        return _fields[region.RegionPath];
+        else list.Add((LastKey, Column.Prefix, region));
+        return _fields[region.RegionPath] = list;
     }
 
     private bool MatchesSuggestion(RegionValue region) =>
