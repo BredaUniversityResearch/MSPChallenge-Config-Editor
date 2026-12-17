@@ -1,0 +1,50 @@
+@inject WorkspaceService Service
+@inject SchemaService Schema
+@* The "Region values" column: one section per region with its value(s), each editable like any region value. *@
+@foreach (var region in Regions)
+{
+    <div class="region-title" title="@region.RegionPath">
+        <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(region)">@region.RegionName</span>
+        @if (MatchesSuggestion(region)) { <span class="chip c-ok" title="This is the value suggested as the generic one">matches suggestion</span> }
+    </div>
+    string? lastSection = null;
+    @foreach (var f in FieldValues(region))
+    {
+        @if (f.Section != null && f.Section != lastSection) { <div class="group-title">@f.Section</div> }
+        lastSection = f.Section;
+        <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@f.Path" OnOpenRegion="OnOpenRegion" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public ColumnState.Column Column { get; set; } = null!;
+    [Parameter] public OverrideIndex? Overrides { get; set; }
+    /// <summary>The value of every region at the column's path.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<RegionValue> Regions { get; set; } = null!;
+    [Parameter] public EventCallback<RegionValue> OnOpenRegion { get; set; }
+
+    private ColumnState.Column? _fieldsFor;
+    private Dictionary<string, List<(string Key, string Path, RegionValue Value, string? Section)>> _fields = new();
+    private string LastKey => Column.Prefix[(Column.Prefix.LastIndexOf('/') + 1)..];
+
+    // what a region section holds: a style entry (layer_type/N) one row per field, anything else the one value
+    private List<(string Key, string Path, RegionValue Value, string? Section)> FieldValues(RegionValue region)
+    {
+        if (!ReferenceEquals(_fieldsFor, Column)) { _fieldsFor = Column; _fields = new(); }
+        if (_fields.TryGetValue(region.RegionPath, out var cached)) return cached;
+        var list = new List<(string, string, RegionValue, string?)>();
+        if (ColumnState.IsStyle(Column.Prefix) && Overrides != null && region.Value is JObject style)
+        {
+            // in the order and the sections of the schema, like the fields column of the generic
+            foreach (var (key, section) in Schema.Layout(Column.Prefix, style.Keys.ToList()))
+                if (style.Has(key) && Overrides.ValuesAt(Column.Prefix + "/" + key).FirstOrDefault(v => v.RegionPath == region.RegionPath) is { } v)
+                    list.Add((key, Column.Prefix + "/" + key, v, section));
+        }
+        else list.Add((LastKey, Column.Prefix, region, null));
+        return _fields[region.RegionPath] = list;
+    }
+
+    private bool MatchesSuggestion(RegionValue region) =>
+        region.Value != null && Service.Current?.Issues.FirstOrDefault(i => i.Code == "common_override" && i.Path == Column.Prefix)?.Suggested is { } sug
+        && JsonWriter.Compact(sug) == JsonWriter.Compact(region.Value);
+}

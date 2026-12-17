@@ -35,6 +35,7 @@
             <input class="inline-edit @(_bad ? "bad" : "")" value="@Shown" placeholder="@(Value.Kind == RegionValueKind.Null ? "set a value" : "")"
                    title="@(_bad ? _badWhy : _field?.Description)" disabled="@(Service.RegionBusy)" @onchange="OnText" @onkeydown="OnKey" />
             @if (_field?.Maximum is { } hi) { <span class="mm" title="Maximum">@Num(hi)</span> }
+            @if (_field?.IsColor == true && Value.Value is JString) { <ColorPick Value="@Shown" OnPick="v => Stage(new JString(v), v)" /> }
         }
     }
     else if (Value.Kind == RegionValueKind.Null) { <span class="val null">NULL</span> }

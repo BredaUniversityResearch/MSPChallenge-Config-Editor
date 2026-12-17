@@ -1,5 +1,3 @@
-@inject WorkspaceService Service
-@using System.Text.RegularExpressions
 @inject SchemaService Schema
 <div class="col @(Folded ? "folded" : "") @(Folded && Pinned ? "open" : "") @(IsLast && !Folded ? "last" : "")">
   @if (Folded)
@@ -25,20 +23,7 @@
     <div class="col-rows">
         @if (Column.Overrides is { } list)
         {
-            @foreach (var o in list)
-            {
-                <div class="region-title" title="@o.RegionPath">
-                    <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(o)">@o.RegionName</span>
-                    @if (MatchesSuggestion(o)) { <span class="chip c-ok" title="This is the value suggested as the generic one">matches suggestion</span> }
-                </div>
-                string? lastSection = null;
-                @foreach (var f in FieldValues(o))
-                {
-                    @if (f.Section != null && f.Section != lastSection) { <div class="group-title">@f.Section</div> }
-                    lastSection = f.Section;
-                    <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@f.Path" OnOpenRegion="OnOpenRegion" />
-                }
-            }
+            <RegionSections Column="Column" Overrides="Overrides" Regions="list" OnOpenRegion="OnOpenRegion" />
         }
         else if (Visible.Count > 150)
         {
@@ -74,32 +59,6 @@
 
 @code {
     [Parameter, EditorRequired] public ColumnState.Column Column { get; set; } = null!;
-    // the fields of one region's style as single values (each one editable like any region value), cached per column
-    private ColumnState.Column? _fieldsFor;
-    private Dictionary<string, List<(string Key, string Path, RegionValue Value, string? Section)>> _fields = new();
-    private string LastKey => Column.Prefix[(Column.Prefix.LastIndexOf('/') + 1)..];
-
-    // what a region section holds: a style entry (layer_type/N) one row per field, anything else the one value
-    private List<(string Key, string Path, RegionValue Value, string? Section)> FieldValues(RegionValue region)
-    {
-        if (!ReferenceEquals(_fieldsFor, Column)) { _fieldsFor = Column; _fields = new(); }
-        if (_fields.TryGetValue(region.RegionPath, out var cached)) return cached;
-        var list = new List<(string, string, RegionValue, string?)>();
-        if (ColumnState.IsStyle(Column.Prefix) && Overrides != null && region.Value is JObject style)
-        {
-            // in the order and the sections of the schema, like the fields column of the generic
-            foreach (var (key, section) in Schema.Layout(Column.Prefix, style.Keys.ToList()))
-                if (style.Has(key) && Overrides.ValuesAt(Column.Prefix + "/" + key).FirstOrDefault(v => v.RegionPath == region.RegionPath) is { } v)
-                    list.Add((key, Column.Prefix + "/" + key, v, section));
-        }
-        else list.Add((LastKey, Column.Prefix, region, null));
-        return _fields[region.RegionPath] = list;
-    }
-
-    private bool MatchesSuggestion(RegionValue region) =>
-        region.Value != null && Service.Current?.Issues.FirstOrDefault(i => i.Code == "common_override" && i.Path == Column.Prefix)?.Suggested is { } sug
-        && JsonWriter.Compact(sug) == JsonWriter.Compact(region.Value);
-
     [Parameter] public bool ShowLabels { get; set; }
     [Parameter] public bool HideGeneric { get; set; }
     /// <summary>Folded columns show as a narrow strip; hovering or clicking it opens the column over the next ones.</summary>

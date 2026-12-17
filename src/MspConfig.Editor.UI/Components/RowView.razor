@@ -54,7 +54,7 @@
             @if (_field?.Maximum is { } hi) { <span class="mm" title="Maximum">@Num(hi)</span> }
             @if (Control == Ctl.Color)
             {
-                <input type="color" class="inline-color" value="@ColorHex" title="Pick a colour (the alpha part is kept)" @onchange="OnColor" />
+                <ColorPick Value="@Initial" OnPick="v => Commit(new JString(v))" />
             }
         }
     }
@@ -189,7 +189,6 @@
     private string ParentPath => Path![..Path!.LastIndexOf('/')];
     private enum Ctl { Text, Bool, Select, Flag, Color }
     private static readonly Regex IntegerRx = new(@"^-?(0|[1-9]\d*)$", RegexOptions.Compiled);
-    private static readonly Regex HexRx = new("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", RegexOptions.Compiled);
     private FieldInfo? _field;
     private string? _badWhy;
     private bool _menu, _bad;
@@ -268,7 +267,6 @@
         return value;
     }
     private static string EnumText(JNode n) => n switch { JString s => s.Value, JNumber x => x.Raw, JBool b => b.Value ? "true" : "false", _ => n.ToString() };
-    private string ColorHex => HexRx.IsMatch(Initial) ? Initial[..7].ToLowerInvariant() : "#000000";
 
     private bool IsLeaf => Row.Children == null && Row.Value is not (JObject or JArray);
     // an inline field for single values of a region or generic that can be saved; other rows only show the value
@@ -358,13 +356,6 @@
     }
 
     private void OnFlag(ChangeEventArgs e) => Commit(new JNumber(e.Value is true ? "1" : "0"));
-
-    private void OnColor(ChangeEventArgs e)
-    {
-        var picked = (e.Value?.ToString() ?? "#000000").ToUpperInvariant();
-        var alpha = HexRx.IsMatch(Initial) && Initial.Length == 9 ? Initial[7..].ToUpperInvariant() : "";
-        Commit(new JString(picked + alpha));
-    }
 
     private void OnBool(ChangeEventArgs e) => Commit(new JBool(e.Value is true));
     private void ResetValue() => Run(s => _inList ? s.ResetList(Path!) : s.Reset(Path!));

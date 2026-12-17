@@ -1,0 +1,20 @@
+@using System.Text.RegularExpressions
+@* a colour picker for a "#RRGGBB" or "#RRGGBBAA" text value; the alpha part is kept *@
+<input type="color" class="inline-color" value="@Hex" title="Pick a colour (the alpha part is kept)" @onchange="Picked" />
+
+@code {
+    private static readonly Regex HexRx = new("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", RegexOptions.Compiled);
+
+    [Parameter] public string Value { get; set; } = "";
+    /// <summary>The new text value, with the old alpha part.</summary>
+    [Parameter] public EventCallback<string> OnPick { get; set; }
+
+    private string Hex => HexRx.IsMatch(Value) ? Value[..7].ToLowerInvariant() : "#000000";
+
+    private Task Picked(ChangeEventArgs e)
+    {
+        var picked = (e.Value?.ToString() ?? "#000000").ToUpperInvariant();
+        var alpha = HexRx.IsMatch(Value) && Value.Length == 9 ? Value[7..].ToUpperInvariant() : "";
+        return OnPick.InvokeAsync(picked + alpha);
+    }
+}
