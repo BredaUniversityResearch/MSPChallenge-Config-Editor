@@ -20,7 +20,7 @@ public sealed record RegionImpact(
 public sealed record ImpactChange(string? GenericPath, string RegionPath, string Old, string New, string? Note = null)
 {
     /// <summary>Note of a whole value that the region keeps: its complete current value is written to the region file when the generic is saved.</summary>
-    public const string KeptNote = "Kept: the region's complete value is written to its file when the generic is saved.";
+    public const string KeptNote = "Kept: before is what the region file holds now, after is the complete value written to it when the generic is saved.";
 
     public bool IsKept => Note == KeptNote;
 }
@@ -173,7 +173,7 @@ public static class ImpactChecker
         // a whole value (layer_type) that the region has its own part of keeps what it has: it is written to the region on save
         var kept = KeptUnits(changed, doc, oldFinal, source, region.Path, genericPath, after);
         var changes = changed.Where(p => !kept.Contains(p)).Take(MaxChanges).Select(p => Describe(p, oldFinal, newFinal, after, doc)).ToList();
-        changes.AddRange(kept.Select(p => new ImpactChange(GenericPath(p, newFinal, oldFinal, after, doc), p, Text(At(oldFinal, p)), Text(At(oldFinal, p)),
+        changes.AddRange(kept.Select(p => new ImpactChange(GenericPath(p, newFinal, oldFinal, after, doc), p, Text(At(doc, p)), Text(At(oldFinal, p)),
             ImpactChange.KeptNote)));
         // values of the region that now equal the generic: the region save removes them (no change of the final config)
         var stripped = Stripped(doc, oldFinal, newFinal, oldPool!, newPool!, after);

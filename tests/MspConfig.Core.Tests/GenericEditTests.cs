@@ -265,8 +265,8 @@ public class GenericEditTests
             var impact = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
             var row = Assert.Single(Assert.Single(impact.Regions).Changes!);
             Assert.True(row.IsKept);
-            Assert.Equal(row.Old, row.New);
-            Assert.Contains("\"t\"", row.Old);
+            Assert.DoesNotContain("\"t\"", row.Old); // the file holds only its own part
+            Assert.Contains("\"t\"", row.New);
 
             var saved = await ConfigSaver.SaveAsync(s, set, impact: impact);
             Assert.True(saved.Ok, saved.Message);

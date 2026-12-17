@@ -94,7 +94,7 @@ public static class ConfigSaver
             foreach (var region in impact.Regions)
                 foreach (var change in (region.Changes ?? Array.Empty<ImpactChange>()).Where(c => c.IsKept))
                 {
-                    var value = JsonReader.Parse("{\"v\":" + change.Old + "}").Root.Get("v")!;
+                    var value = JsonReader.Parse("{\"v\":" + change.New + "}").Root.Get("v")!;
                     var kept = await RegionQuickEdit.KeepAsync(set, region.Region.Path, change.RegionPath, value, ct);
                     if (!kept.Ok)
                         return new SaveResult(SaveStatus.Failed, $"{region.Region.Name}.json could not keep {change.RegionPath}: {kept.Message}", none,
