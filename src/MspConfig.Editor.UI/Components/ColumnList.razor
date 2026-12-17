@@ -31,11 +31,11 @@
                     <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(o)">@o.RegionName</span>
                     @if (MatchesSuggestion(o)) { <span class="chip c-ok" title="This is the value suggested as the generic one">matches suggestion</span> }
                 </div>
-                @{ string? lastSection = null; }
+                string? lastSection = null;
                 @foreach (var f in FieldValues(o))
                 {
                     @if (f.Section != null && f.Section != lastSection) { <div class="group-title">@f.Section</div> }
-                    @{ lastSection = f.Section; }
+                    lastSection = f.Section;
                     <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@f.Path" OnOpenRegion="OnOpenRegion" />
                 }
             }
