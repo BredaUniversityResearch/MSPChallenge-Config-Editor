@@ -144,6 +144,7 @@
                     @if (!_inList) { <button @onclick="SetNone">Set NULL</button> }
                 }
                 @if (Service.CanJumpToGeneric && Path != null && Row.Origin != Origin.Region) { <button @onclick="JumpToGeneric">Go to generic field</button> }
+                @if (Path != null && JsonOfRow() != null) { <button title="Copy the value of this field as JSON" @onclick="CopyJson">Copy JSON</button> }
                 @if (Service.ReadOnlyWhy is { } roWhy) { <div class="menu-note">&#128274; @roWhy</div> }
                 @if (IsLeaf)
                 {
@@ -374,6 +375,34 @@
     {
         _menu = false;
         _error = await Service.JumpToGenericAsync(Path!);
+    }
+
+    // the value of the row as it is in the config shown (an object or a list too, which have no value of their own in the row)
+    private JNode? JsonOfRow()
+    {
+        if (Row.Value is { } own && Row.Children == null) return own;
+        JNode? cur = Service.Current?.Final;
+        foreach (var step in (Path ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            cur = cur switch
+            {
+                JObject o => o.Get(step),
+                JArray a when int.TryParse(step, out var n) && n >= 0 && n < a.Count => a.Items[n],
+                _ => null,
+            };
+            if (cur == null) return null;
+        }
+        return cur;
+    }
+
+    private async Task CopyJson()
+    {
+        _menu = false;
+        if (JsonOfRow() is not { } value) return;
+        var text = JsonWriter.Indented(value);
+        Service.Clipboard = text;
+        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", text); }
+        catch (JSException) { }
     }
 
     private async Task CopyValue()
