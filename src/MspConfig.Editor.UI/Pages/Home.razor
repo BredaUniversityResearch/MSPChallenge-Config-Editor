@@ -19,8 +19,8 @@
     }
     <aside class="side">
         <div class="side-head">
-            <ThemeMenu IsDark="_dark" OnToggle="ToggleThemeAsync" />
             <button class="collapse" @onclick="ToggleSide" title="Collapse the file panel">&lsaquo;</button>
+            <ThemeMenu IsDark="_dark" OnToggle="ToggleThemeAsync" />
         </div>
         <div class="toolbar">
             @if (_serverRoots.Count > 0)
