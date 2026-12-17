@@ -119,7 +119,8 @@
         o.ViewPath != null && o.Kind == RegionValueKind.Overridden && o.Value is JObject { Count: > 0 } or JArray { Count: > 0 };
 
     private bool HasOwn(ViewNode row) =>
-        Overrides?.At(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true;
+        Overrides?.At(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true
+        || (Overrides != null && ColumnState.IsStyle(Column.Prefix + "/" + row.Key) && Overrides.CountBelow(Column.Prefix + "/" + row.Key) > 0);
 
     private int CountFor(ViewNode row) => Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
 

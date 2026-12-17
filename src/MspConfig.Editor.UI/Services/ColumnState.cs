@@ -62,13 +62,17 @@ public sealed class ColumnState
         else if (Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true) Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
     }
 
+    /// <summary>A layer_type entry: compared between the regions as a whole style.</summary>
+    public static bool IsStyle(string path) => System.Text.RegularExpressions.Regex.IsMatch(path, @"/layer_type/\d+$");
+
     /// <summary>Shows the region values of a row that regions override as a whole (an object or list) instead of its content.</summary>
     public void ShowRegionValues(int column, ViewNode row)
     {
         if (column < 0 || column >= Columns.Count) return;
         var col = Columns[column];
         var path = PathOf(col, row);
-        if (Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) != true) return;
+        var wholeStyle = Overrides != null && IsStyle(path) && Overrides.CountBelow(path) > 0;
+        if (!wholeStyle && Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) != true) return;
         Columns.RemoveRange(column + 1, Columns.Count - column - 1);
         col.Selected = row.Key;
         Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
