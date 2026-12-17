@@ -682,6 +682,17 @@ public sealed class WorkspaceService
     {
         try
         {
+            // a server folder is classified by the service in one go; what it did not (or not for this version) is done below
+            if (w.Store is IRemoteChecks remote && w.Set.PendingCount > 0)
+            {
+                try
+                {
+                    if (await remote.GetClassesAsync(w.Cancel.Token) is { } classes) w.Set.ApplyClasses(classes);
+                }
+                catch (HttpRequestException) { /* an older service: every file is classified here */ }
+                w.Done = w.Total - w.Set.PendingCount;
+                Changed?.Invoke();
+            }
             foreach (var e in w.Set.Entries.Where(e => e.Status == ClassifyStatus.Pending).ToList())
             {
                 w.Cancel.Token.ThrowIfCancellationRequested();

@@ -35,3 +35,10 @@ public sealed class FileEntry
 
     public override string ToString() => $"{Path} [{Status}/{Kind}]";
 }
+
+/// <summary>The classification of one file as the folder service sends it; Size and LastModified say which version it is for.</summary>
+public sealed record FileClass(
+    string Path, long Size, long LastModified, ClassifyStatus Status, ConfigKind Kind, string Message, string? Parent, bool HasScribanFields)
+{
+    public static FileClass From(FileEntry e) => new(e.Path, e.Size, e.LastModified, e.Status, e.Kind, e.Message, e.Parent, e.HasScribanFields);
+}

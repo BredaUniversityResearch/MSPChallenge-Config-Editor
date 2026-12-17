@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 using MspConfig.Core.Documents;
+using MspConfig.Core.Merge;
 using MspConfig.Core.Store;
 using MspConfig.Server;
 using MspConfig.Stores;
@@ -183,6 +184,16 @@ public class FolderServiceTests : TempFolderTest, IAsyncLifetime
             Assert.Equal(System.Net.HttpStatusCode.NotFound, (await _http.PostAsync("api/roots/one/impact?generic=nope.json", other)).StatusCode);
         }
         finally { Core.Documents.ConfigOpener.Schema = old; }
+    }
+
+    [Fact]
+    public async Task The_server_classifies_the_folder_in_one_call()
+    {
+        var classes = (await _http.GetFromJsonAsync<List<FileClass>>("api/roots/one/classes", ApiJson.Options))!;
+        Assert.Equal(ConfigKind.Generic, classes.Single(c => c.Path == "gen.json").Kind);
+        Assert.Equal(ConfigKind.Region, classes.Single(c => c.Path == "regions/r.json").Kind);
+        Assert.All(classes, c => Assert.NotEqual(ClassifyStatus.Pending, c.Status));
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await _http.GetAsync("api/roots/nope/classes")).StatusCode);
     }
 
     [Fact]

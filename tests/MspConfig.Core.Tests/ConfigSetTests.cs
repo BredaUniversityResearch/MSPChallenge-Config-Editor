@@ -73,6 +73,24 @@ public class ConfigSetTests
     }
 
     [Fact]
+    public async Task A_classification_made_elsewhere_is_taken_over_only_for_the_same_version_of_the_file()
+    {
+        var store = Folder();
+        var made = await Scanned(store);
+        var classes = made.Classes();
+
+        store.Add("regions/r2.json", Region + " "); // changed after the classes were made
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        Assert.Equal(set.Entries.Count - 1, set.ApplyClasses(classes));
+        Assert.Equal(ClassifyStatus.Pending, set.Find("regions/r2.json")!.Status);
+        Assert.Equal(ConfigKind.Region, set.Find("regions/r1.json")!.Kind);
+        Assert.Equal(1, set.PendingCount);
+        await set.ClassifyAllAsync();
+        Assert.Equal(ConfigKind.Region, set.Find("regions/r2.json")!.Kind);
+    }
+
+    [Fact]
     public async Task Scan_lists_json_files_only()
     {
         var set = await Scanned();

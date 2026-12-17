@@ -55,6 +55,9 @@ public static class StorePaths
 /// <summary>A store whose folder service can check the regions of a generic itself (server folders).</summary>
 public interface IRemoteChecks
 {
+    /// <summary>The classification of the files of the root, or null when the service does not know it.</summary>
+    Task<IReadOnlyList<Documents.FileClass>?> GetClassesAsync(CancellationToken ct = default);
+
     /// <summary>The override snapshot of a generic, or null when the service does not know it.</summary>
     Task<Documents.OverrideSnapshot?> GetOverridesAsync(string genericPath, CancellationToken ct = default);
 

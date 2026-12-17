@@ -97,6 +97,30 @@ public sealed class ConfigSet(IConfigStore store, long maxClassifySize = 8 * 102
         }
     }
 
+    /// <summary>The classification of every file that has one.</summary>
+    public IReadOnlyList<FileClass> Classes() => Entries.Where(e => e.Status != ClassifyStatus.Pending).Select(FileClass.From).ToList();
+
+    /// <summary>
+    /// Takes over a classification made elsewhere (the folder service). Only for pending files that still have the size and
+    /// modified time it was made for; the others stay pending and are classified here. Returns how many were taken.
+    /// </summary>
+    public int ApplyClasses(IEnumerable<FileClass> classes)
+    {
+        var taken = 0;
+        foreach (var c in classes)
+        {
+            if (_entries.GetValueOrDefault(c.Path) is not { Status: ClassifyStatus.Pending } e || c.Status == ClassifyStatus.Pending
+                || e.Size != c.Size || e.LastModified != c.LastModified) continue;
+            e.Status = c.Status;
+            e.Kind = c.Kind;
+            e.Message = c.Message;
+            e.Parent = c.Parent;
+            e.HasScribanFields = c.HasScribanFields;
+            taken++;
+        }
+        return taken;
+    }
+
     /// <summary>Reads the file's stamp (size, modified time) and its kind again, after it changed outside the editor.</summary>
     public async Task RefreshAsync(FileEntry e, CancellationToken ct = default)
     {

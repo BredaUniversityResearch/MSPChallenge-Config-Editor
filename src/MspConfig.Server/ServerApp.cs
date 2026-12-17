@@ -73,6 +73,10 @@ public static class ServerApp
         root.MapPost("/file", async (string id, string path, HttpRequest req, RootRegistry r, CancellationToken ct) =>
             await Guard(r, id, async s => Answer(await s.CreateAsync(path, await Body(req, ct), ct))));
 
+        // the kind of every file (the folder is classified once here, not file by file in the browser)
+        root.MapGet("/classes", async (string id, CheckService o, CancellationToken ct) =>
+            await o.ClassesAsync(id, ct) is { } c ? Results.Json(c, ApiJson.Options) : Results.NotFound());
+
         // the regions' overrides of a generic: the check runs here (aborting the request stops it)
         root.MapGet("/overrides", async (string id, string generic, CheckService o, CancellationToken ct) =>
             await o.SnapshotAsync(id, generic, ct) is { } s ? Results.Json(s, ApiJson.Options) : Results.NotFound());

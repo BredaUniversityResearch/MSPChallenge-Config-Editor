@@ -49,6 +49,20 @@ public sealed class CheckService(RootRegistry roots, SchemaSource schema, ILogge
         finally { state.Gate.Release(); }
     }
 
+    /// <summary>The classification of every file of the root; null when the root does not exist.</summary>
+    public async Task<IReadOnlyList<FileClass>?> ClassesAsync(string rootId, CancellationToken ct)
+    {
+        if (roots.Open(rootId) is not { } root) return null;
+        var state = _roots.GetOrAdd(rootId, _ => new RootState());
+        await state.Gate.WaitAsync(ct);
+        try
+        {
+            await RefreshAsync(state, root.Store, ct);
+            return state.Set!.Classes();
+        }
+        finally { state.Gate.Release(); }
+    }
+
     /// <summary>What saving <paramref name="afterJson"/> as the generic would do to its regions; null when the generic is unknown.</summary>
     public async Task<ImpactReportDto?> ImpactAsync(string rootId, string genericPath, string afterJson, CancellationToken ct)
     {

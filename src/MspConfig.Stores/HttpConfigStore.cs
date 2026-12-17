@@ -25,6 +25,14 @@ public sealed class HttpConfigStore(HttpClient http, RootInfo root) : IConfigSto
     public async Task<IReadOnlyList<FileInfoEntry>> ListAsync(CancellationToken ct = default) =>
         await http.GetFromJsonAsync<List<FileInfoEntry>>(Url("files"), ApiJson.Options, ct) ?? new List<FileInfoEntry>();
 
+    public async Task<IReadOnlyList<Core.Documents.FileClass>?> GetClassesAsync(CancellationToken ct = default)
+    {
+        using var r = await http.GetAsync(Url("classes"), ct);
+        if (r.StatusCode == HttpStatusCode.NotFound) return null;
+        r.EnsureSuccessStatusCode();
+        return await r.Content.ReadFromJsonAsync<List<Core.Documents.FileClass>>(ApiJson.Options, ct);
+    }
+
     public async Task<Core.Documents.OverrideSnapshot?> GetOverridesAsync(string genericPath, CancellationToken ct = default)
     {
         using var r = await http.GetAsync(Url("overrides") + "?generic=" + Uri.EscapeDataString(genericPath), ct);
