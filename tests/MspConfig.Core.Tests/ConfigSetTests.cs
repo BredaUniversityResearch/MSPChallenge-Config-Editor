@@ -34,6 +34,30 @@ public class ConfigSetTests
     }
 
     [Fact]
+    public async Task Disk_changes_are_detected_and_applied_in_place()
+    {
+        var store = Folder();
+        var set = await Scanned(store);
+        Assert.False((await set.DetectChangesAsync()).Any);
+
+        var gen = set.Find("generics/gen.json")!;
+        store.Add("generics/gen.json", Generic + " ");
+        store.Add("new.json", Complete);
+        store.Add("regions/r2.json", Region); // same bytes, new modified time
+
+        var c = await set.DetectChangesAsync();
+        Assert.Equal(new[] { "generics/gen.json", "regions/r2.json" }, c.Changed);
+        Assert.Equal(new[] { "new.json" }, c.Added);
+        Assert.True(c.Touches("regions/r2.json"));
+
+        set.ApplyChanges(c);
+        Assert.True(ReferenceEquals(gen, set.Find("generics/gen.json"))); // the UI keeps its entry objects
+        Assert.Equal(ClassifyStatus.Pending, gen.Status);
+        Assert.Equal(ClassifyStatus.Pending, set.Find("new.json")!.Status);
+        Assert.False((await set.DetectChangesAsync()).Any);
+    }
+
+    [Fact]
     public async Task Scan_lists_json_files_only()
     {
         var set = await Scanned();

@@ -58,6 +58,14 @@
     {
         <div class="info-bar">&#128274; @why</div>
     }
+    @if (Service.SelectedWorkspace?.Disk is { } disk)
+    {
+        <div class="banner">
+            <strong>@DiskText(disk)</strong>
+            <button class="btn primary" @onclick="Service.ReloadDiskChangesAsync">Reload</button>
+            @if (Service.Dirty && file != null && disk.Touches(file.Path)) { <span>Your unsaved changes in @file.Name are kept.</span> }
+        </div>
+    }
     @if (Service.PendingSelect != null)
     {
         <div class="banner">
@@ -234,6 +242,19 @@
         _pinned = _pinned == index ? null : index;
     }
 
+    /// <summary>Called by layout.js when the page has the focus again.</summary>
+    [JSInvokable]
+    public Task TabFocused() => InvokeAsync(Service.CheckDiskAsync);
+
+    private static string DiskText(DiskChanges d)
+    {
+        var parts = new List<string>();
+        if (d.Changed.Count > 0) parts.Add($"{d.Changed.Count} changed");
+        if (d.Added.Count > 0) parts.Add($"{d.Added.Count} new");
+        if (d.Removed.Count > 0) parts.Add($"{d.Removed.Count} removed");
+        return "Files on disk differ: " + string.Join(", ", parts) + ".";
+    }
+
     [JSInvokable]
     public void SetWidth(int width)
     {
@@ -254,6 +275,7 @@
             _watch = await _module.InvokeAsync<IJSObjectReference>("watchWidth", _pane, _self);
             _watchedId = _pane.Id;
             if (!_dropReady) { await _module.InvokeVoidAsync("enableListDrop", _self); _dropReady = true; }
+            await _module.InvokeVoidAsync("watchFocus", _self);
         }
         catch (JSException) { /* no folding without the script; columns just scroll */ }
         catch (InvalidOperationException) { }

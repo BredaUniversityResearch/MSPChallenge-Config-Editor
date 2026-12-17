@@ -24,19 +24,54 @@ public sealed class ConfigSet(IConfigStore store, long maxClassifySize = 8 * 102
 
     public async Task ScanAsync(CancellationToken ct = default)
     {
-        var list = await Store.ListAsync(ct);
         _entries.Clear();
+        foreach (var f in await ListConfigsAsync(ct)) _entries[f.Path] = new FileEntry(f.Path, f.Size, f.LastModified);
+        RebuildNames();
+    }
+
+    // a .json.scriban file is not a config and is not listed
+    private async Task<List<FileInfoEntry>> ListConfigsAsync(CancellationToken ct) =>
+        (await Store.ListAsync(ct))
+        .Where(f => f.Path.EndsWith(".json", StringComparison.Ordinal) && !f.Path.EndsWith(".json.scriban", StringComparison.Ordinal))
+        .ToList();
+
+    private void RebuildNames()
+    {
         _names.Clear();
-        foreach (var f in list)
-        {
-            // a .json.scriban file is not a config and is not listed
-            if (f.Path.EndsWith(".json", StringComparison.Ordinal) && !f.Path.EndsWith(".json.scriban", StringComparison.Ordinal)) _entries[f.Path] = new FileEntry(f.Path, f.Size, f.LastModified);
-        }
         foreach (var e in _entries.Values.OrderBy(e => e.Path, StringComparer.Ordinal))
         {
             if (!_names.TryGetValue(e.Name, out var l)) _names[e.Name] = l = new List<string>();
             l.Add(e.Path);
         }
+    }
+
+    /// <summary>Lists the root again and compares it with the snapshot (size and modified time). Changes nothing.</summary>
+    public async Task<DiskChanges> DetectChangesAsync(CancellationToken ct = default)
+    {
+        var now = (await ListConfigsAsync(ct)).ToDictionary(f => f.Path, StringComparer.Ordinal);
+        var changed = _entries.Values.Where(e => now.TryGetValue(e.Path, out var f) && (f.Size != e.Size || f.LastModified != e.LastModified))
+            .Select(e => e.Path).OrderBy(p => p, StringComparer.Ordinal).ToList();
+        var added = now.Keys.Where(p => !_entries.ContainsKey(p)).OrderBy(p => p, StringComparer.Ordinal).ToList();
+        var removed = _entries.Keys.Where(p => !now.ContainsKey(p)).OrderBy(p => p, StringComparer.Ordinal).ToList();
+        return new DiskChanges(changed, added, removed, now);
+    }
+
+    /// <summary>
+    /// Brings the snapshot up to date with what <see cref="DetectChangesAsync"/> found. Existing <see cref="FileEntry"/>
+    /// objects stay (the UI holds them); touched and new files become Pending, so they are classified again.
+    /// </summary>
+    public void ApplyChanges(DiskChanges c)
+    {
+        foreach (var p in c.Removed) _entries.Remove(p);
+        foreach (var p in c.Changed)
+        {
+            var e = _entries[p];
+            e.Size = c.Listing[p].Size;
+            e.LastModified = c.Listing[p].LastModified;
+            e.Status = ClassifyStatus.Pending;
+        }
+        foreach (var p in c.Added) _entries[p] = new FileEntry(p, c.Listing[p].Size, c.Listing[p].LastModified);
+        RebuildNames();
     }
 
     /// <summary>Names used by two or more files (a parent lookup by that name is ambiguous), with their paths.</summary>

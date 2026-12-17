@@ -48,3 +48,17 @@ export function enableListDrop(dotnet) {
     });
     document.addEventListener('dragend', () => { clear(); src = null; });
 }
+
+// Tells .NET when the page gets the focus again (tab switch or window focus), at most once per half second.
+let focusReady = false;
+export function watchFocus(dotnet) {
+    if (focusReady) return;
+    focusReady = true;
+    let timer = 0;
+    const report = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => dotnet.invokeMethodAsync('TabFocused'), 500);
+    };
+    window.addEventListener('focus', report);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') report(); });
+}

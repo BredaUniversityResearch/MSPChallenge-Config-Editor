@@ -18,6 +18,8 @@ public sealed class Workspace(IConfigStore store, string label)
     /// <summary>Checks that are still running, per generic file path.</summary>
     public Dictionary<string, Task<OverrideIndex>> OverrideBuilds { get; } = new(StringComparer.Ordinal);
     public TreeNode? Tree { get; internal set; }
+    /// <summary>Files that differ on disk from what is listed (found when the browser tab got the focus again).</summary>
+    public DiskChanges? Disk { get; internal set; }
     /// <summary>Completes when every file is classified.</summary>
     public Task Classifying { get; internal set; } = Task.CompletedTask;
     public bool Scanning { get; internal set; } = true;
@@ -350,12 +352,58 @@ public sealed class WorkspaceService
             Changed?.Invoke();
             return;
         }
+        await ResetAndReloadAsync(w);
+    }
+
+    private async Task ResetAndReloadAsync(Workspace w)
+    {
         LastSave = null;
         Edit = null;
         PendingRegion = null;
         PendingGeneric = null;
         ResetImpact();
         await ReloadCurrentAsync(w);
+    }
+
+    /// <summary>Compares the open root with the disk (the browser tab has the focus again). Shows a banner when it differs.</summary>
+    public async Task CheckDiskAsync()
+    {
+        if (SelectedWorkspace is not { Scanning: false, Error: null } w || SaveBusy || !w.Classifying.IsCompleted) return;
+        DiskChanges c;
+        try { c = await w.Set.DetectChangesAsync(w.Cancel.Token); }
+        catch (Exception e) when (e is not OperationCanceledException) { return; } // a folder that cannot be listed now: no banner
+        var before = w.Disk?.Count ?? 0;
+        w.Disk = c.Any ? c : null;
+        if ((w.Disk?.Count ?? 0) != before) Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Takes over what changed on disk: list, tree and classification. The open file is read again unless it has unsaved
+    /// changes; those are kept, and a save then reports the conflict (with "Reload and discard changes").
+    /// </summary>
+    public async Task ReloadDiskChangesAsync()
+    {
+        if (SelectedWorkspace is not { } w || w.Disk is not { } found) return;
+        var file = SelectedFile;
+        var current = file?.Path;
+        var keep = Dirty && current != null && found.Touches(current);
+        var c = keep ? found.Without(current!) : found;
+        var currentChanged = current != null && c.Touches(current);
+        w.Set.ApplyChanges(c);
+        w.Tree = ConfigTree.Build(w.Set);
+        w.Done = 0;
+        w.Total = w.Set.PendingCount;
+        w.Classifying = ClassifyInBackgroundAsync(w);
+        await w.Classifying;
+        w.Disk = null;
+        if (currentChanged && current != null)
+        {
+            if (w.Set.Find(current) is { } now && now.Status == ClassifyStatus.Done && now.Kind != ConfigKind.Other)
+                await ResetAndReloadAsync(w);
+            else Select(w, w.Set.Find(current)); // removed or no longer a config
+        }
+        Changed?.Invoke();
+        await CheckDiskAsync(); // the kept file still differs
     }
 
     public void Select(Workspace w, FileEntry? file)
