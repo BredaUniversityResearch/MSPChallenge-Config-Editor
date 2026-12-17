@@ -457,7 +457,8 @@ public sealed class WorkspaceService
         try { LastSave = await ConfigSaver.SaveAsync(Edit, w.Set, overwrite, impact: Impact); }
         catch (Exception e) when (e is not OperationCanceledException) { LastSave = new SaveResult(SaveStatus.Failed, e.Message, Array.Empty<string>(), Array.Empty<Issue>()); }
         SaveBusy = false;
-        Rebind();
+        // a save that did not happen changed nothing: no new check of the regions, only the message
+        if (LastSave is { Ok: true }) Rebind(); else Changed?.Invoke();
     }
 
     private async Task<OverrideIndex> RunOverrideBuildAsync(Workspace w, OpenedConfig opened, JObject? doc = null)
