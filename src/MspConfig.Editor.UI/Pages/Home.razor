@@ -13,11 +13,13 @@
     {
         <div class="side-strip">
             <button class="collapse" @onclick="ToggleSide" title="Show the file panel">&rsaquo;</button>
+            <ThemeMenu IsDark="_dark" OnToggle="ToggleThemeAsync" />
             <span class="side-label">Files@(Service.SelectedFile != null ? " › " + Service.SelectedFile.Name : "")</span>
         </div>
     }
     <aside class="side">
         <div class="side-head">
+            <ThemeMenu IsDark="_dark" OnToggle="ToggleThemeAsync" />
             <button class="collapse" @onclick="ToggleSide" title="Collapse the file panel">&lsaquo;</button>
         </div>
         <div class="toolbar">
@@ -71,6 +73,20 @@
     private bool _sideOpen = true;
 
     private void ToggleSide() => _sideOpen = !_sideOpen;
+
+    private bool _dark;
+    private const string ThemeKey = "msp-config-editor-theme";
+
+    private async Task ToggleThemeAsync()
+    {
+        _dark = !_dark;
+        try
+        {
+            await Js.InvokeVoidAsync("document.documentElement.setAttribute", "data-theme", _dark ? "dark" : "light");
+            await Js.InvokeVoidAsync("localStorage.setItem", ThemeKey, _dark ? "dark" : "light");
+        }
+        catch (Exception) { }
+    }
     private string? _serverMessage, _pickMessage;
 
     private sealed record Last(string? Ws, string? File, string? At);
@@ -80,6 +96,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        try { _dark = await Js.InvokeAsync<string?>("localStorage.getItem", ThemeKey) == "dark"; } catch (Exception) { }
         // what to come back to: the address bar (a reload keeps it), else the last visit; read before anything else
         // can change the address
         var q = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
