@@ -163,6 +163,29 @@ public class FolderServiceTests : TempFolderTest, IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_impact_of_an_edited_generic_is_checked_on_the_server()
+    {
+        var old = Core.Documents.ConfigOpener.Schema;
+        try
+        {
+            var edited = Generic.Replace("\"polygon\"", "\"point\"");
+            using var body = new StringContent(edited, Encoding.UTF8, "application/json");
+            var res = await _http.PostAsync("api/roots/one/impact?generic=gen.json", body);
+            res.EnsureSuccessStatusCode();
+            var report = (await res.Content.ReadFromJsonAsync<Core.Editing.ImpactReportDto>(ApiJson.Options))!;
+            var region = Assert.Single(report.Regions);
+            Assert.Equal("regions/r.json", region.Region);
+            Assert.True(region.Changed > 0);
+
+            using var broken = new StringContent("{", Encoding.UTF8, "application/json");
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await _http.PostAsync("api/roots/one/impact?generic=gen.json", broken)).StatusCode);
+            using var other = new StringContent(edited, Encoding.UTF8, "application/json");
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, (await _http.PostAsync("api/roots/one/impact?generic=nope.json", other)).StatusCode);
+        }
+        finally { Core.Documents.ConfigOpener.Schema = old; }
+    }
+
+    [Fact]
     public async Task Roots_come_from_MSP_ROOTS_and_every_sub_folder_of_the_parent()
     {
         var roots = await HttpConfigStore.ListRootsAsync(_http);

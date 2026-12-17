@@ -17,7 +17,7 @@ public static class ServerApp
             foreach (var c in ApiJson.Options.Converters) o.SerializerOptions.Converters.Add(c);
         });
         builder.Services.AddSingleton<RootRegistry>();
-        builder.Services.AddSingleton<OverrideService>();
+        builder.Services.AddSingleton<CheckService>();
         // the override snapshot is a big JSON text; Fastest keeps the time of the compression small
         builder.Services.AddResponseCompression(o => { o.Providers.Add<BrotliCompressionProvider>(); o.Providers.Add<GzipCompressionProvider>(); });
         builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
@@ -74,8 +74,17 @@ public static class ServerApp
             await Guard(r, id, async s => Answer(await s.CreateAsync(path, await Body(req, ct), ct))));
 
         // the regions' overrides of a generic: the check runs here (aborting the request stops it)
-        root.MapGet("/overrides", async (string id, string generic, OverrideService o, CancellationToken ct) =>
+        root.MapGet("/overrides", async (string id, string generic, CheckService o, CancellationToken ct) =>
             await o.SnapshotAsync(id, generic, ct) is { } s ? Results.Json(s, ApiJson.Options) : Results.NotFound());
+
+        // what saving an edited generic would do to its regions; the body is the edited generic (JSON)
+        root.MapPost("/impact", async (string id, string generic, HttpRequest req, CheckService o, CancellationToken ct) =>
+        {
+            using var reader = new StreamReader(req.Body, System.Text.Encoding.UTF8);
+            var after = await reader.ReadToEndAsync(ct);
+            try { return await o.ImpactAsync(id, generic, after, ct) is { } r ? Results.Json(r, ApiJson.Options) : Results.NotFound(); }
+            catch (Core.Json.JsonParseException e) { return Results.BadRequest(e.Message); }
+        });
 
         // The Blazor client (published output copied into wwwroot): any file type, index.html for unknown routes.
         app.UseDefaultFiles();

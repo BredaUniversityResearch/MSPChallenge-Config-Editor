@@ -5,7 +5,7 @@ using MspConfig.Core.Store;
 namespace MspConfig.Stores;
 
 /// <summary>Client of the folder service (MspConfig.Server): one root of it. Base address ends at the site root.</summary>
-public sealed class HttpConfigStore(HttpClient http, RootInfo root) : IConfigStore, IOverrideSource
+public sealed class HttpConfigStore(HttpClient http, RootInfo root) : IConfigStore, IRemoteChecks
 {
     private string Url(string tail, string? path = null, long? expected = null)
     {
@@ -31,6 +31,15 @@ public sealed class HttpConfigStore(HttpClient http, RootInfo root) : IConfigSto
         if (r.StatusCode == HttpStatusCode.NotFound) return null;
         r.EnsureSuccessStatusCode();
         return await r.Content.ReadFromJsonAsync<Core.Documents.OverrideSnapshot>(ApiJson.Options, ct);
+    }
+
+    public async Task<Core.Editing.ImpactReportDto?> GetImpactAsync(string genericPath, string afterJson, CancellationToken ct = default)
+    {
+        using var body = new StringContent(afterJson, System.Text.Encoding.UTF8, "application/json");
+        using var r = await http.PostAsync(Url("impact") + "?generic=" + Uri.EscapeDataString(genericPath), body, ct);
+        if (r.StatusCode == HttpStatusCode.NotFound) return null;
+        r.EnsureSuccessStatusCode();
+        return await r.Content.ReadFromJsonAsync<Core.Editing.ImpactReportDto>(ApiJson.Options, ct);
     }
 
     public async Task<byte[]> ReadAsync(string path, CancellationToken ct = default)

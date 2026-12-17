@@ -155,7 +155,13 @@ public sealed class WorkspaceService
         {
             // a copy: the user may keep editing while the regions are merged
             var after = (JObject)e.Document.DeepClone();
-            report = await ImpactChecker.CheckAsync(w.Set, e.Entry, e.OriginalDocument, after,
+            // a server folder: the service merges the regions next to the files
+            if (w.Store is IRemoteChecks remote)
+            {
+                try { report = (await remote.GetImpactAsync(e.Entry.Path, JsonWriter.Compact(after), cts.Token))?.ToReport(w.Set); }
+                catch (HttpRequestException) { /* an older service without the check: done here below */ }
+            }
+            report ??= await ImpactChecker.CheckAsync(w.Set, e.Entry, e.OriginalDocument, after,
                 new Progress<(int Done, int Total)>(p => { if (version == _impactVersion) { ImpactProgress = p; Changed?.Invoke(); } }), cts.Token);
         }
         catch (OperationCanceledException) { /* replaced by a newer check */ }
@@ -545,7 +551,7 @@ public sealed class WorkspaceService
             w.OverrideCache.TryGetValue(path, out var cached);
             var why = cached == null ? "no earlier check" : cached.WhyStale(w.Set, opened.Entry);
             // a server folder: the service checks the regions next to the files and sends the result
-            if (w.Store is IOverrideSource remote)
+            if (w.Store is IRemoteChecks remote)
             {
                 OverridesStatus = "Checking regions for overrides on the server…";
                 Changed?.Invoke();

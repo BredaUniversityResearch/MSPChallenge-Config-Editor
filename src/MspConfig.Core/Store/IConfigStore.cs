@@ -53,8 +53,11 @@ public static class StorePaths
 }
 
 /// <summary>A store whose folder service can check the regions of a generic itself (server folders).</summary>
-public interface IOverrideSource
+public interface IRemoteChecks
 {
     /// <summary>The override snapshot of a generic, or null when the service does not know it.</summary>
     Task<Documents.OverrideSnapshot?> GetOverridesAsync(string genericPath, CancellationToken ct = default);
+
+    /// <summary>The impact of <paramref name="after"/> (the edited generic) on its regions, or null when the service does not know it.</summary>
+    Task<Editing.ImpactReportDto?> GetImpactAsync(string genericPath, string afterJson, CancellationToken ct = default);
 }
