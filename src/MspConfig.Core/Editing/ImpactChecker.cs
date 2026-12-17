@@ -113,6 +113,7 @@ public static class ImpactChecker
             ct.ThrowIfCancellationRequested();
             result.Add(await CheckRegionAsync(set, region, generic.Path, before, after, ct));
             progress?.Report((result.Count, regions.Count));
+            await Task.Yield(); // in the browser the page is drawn between two regions
         }
         return new ImpactReport(result, users.Count - regions.Count);
     }

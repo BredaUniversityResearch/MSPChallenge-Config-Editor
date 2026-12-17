@@ -142,6 +142,7 @@ public sealed class WorkspaceService
     private async Task RunImpactAsync(EditSession e, Workspace w)
     {
         var version = _impactVersion;
+        var cts = _impactRun = new CancellationTokenSource(); // a newer edit stops this check (ResetImpact)
         ImpactBusy = true;
         ImpactProgress = null;
         await Task.Yield(); // not a redraw from inside the render that asked for the check
@@ -153,9 +154,10 @@ public sealed class WorkspaceService
             // a copy: the user may keep editing while the regions are merged
             var after = (JObject)e.Document.DeepClone();
             report = await ImpactChecker.CheckAsync(w.Set, e.Entry, e.OriginalDocument, after,
-                new Progress<(int Done, int Total)>(p => { if (version == _impactVersion) { ImpactProgress = p; Changed?.Invoke(); } }));
+                new Progress<(int Done, int Total)>(p => { if (version == _impactVersion) { ImpactProgress = p; Changed?.Invoke(); } }), cts.Token);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { error = ex.Message; }
+        catch (OperationCanceledException) { /* replaced by a newer check */ }
+        catch (Exception ex) { error = ex.Message; }
         ImpactBusy = false;
         if (version != _impactVersion) { Changed?.Invoke(); return; } // edited meanwhile: the edit scheduled a new check
         Impact = report;
@@ -198,8 +200,11 @@ public sealed class WorkspaceService
         Changed?.Invoke();
     }
 
+    private CancellationTokenSource? _impactRun;
+
     private void ResetImpact()
     {
+        _impactRun?.Cancel();
         _impactDelay?.Cancel();
         _impactDelay = null;
         ImpactPending = false;
