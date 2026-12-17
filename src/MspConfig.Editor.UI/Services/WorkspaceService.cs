@@ -544,6 +544,19 @@ public sealed class WorkspaceService
         {
             w.OverrideCache.TryGetValue(path, out var cached);
             var why = cached == null ? "no earlier check" : cached.WhyStale(w.Set, opened.Entry);
+            // a server folder: the service checks the regions next to the files and sends the result
+            if (w.Store is IOverrideSource remote)
+            {
+                OverridesStatus = "Checking regions for overrides on the server…";
+                Changed?.Invoke();
+                var saved = doc ?? opened.Document;
+                try
+                {
+                    if (await remote.GetOverridesAsync(path, w.Cancel.Token) is { } snapshot)
+                        return w.OverrideCache[path] = OverrideIndex.FromSnapshot(snapshot, saved);
+                }
+                catch (HttpRequestException) { /* an older service without the check: done here below */ }
+            }
             var index = await OverrideIndex.BuildAsync(w.Set, opened.Entry, doc ?? opened.Document, (done, total) =>
             {
                 if (SelectedFile?.Path != path) return; // progress is only shown while this generic is open

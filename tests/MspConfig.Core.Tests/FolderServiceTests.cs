@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -134,6 +135,31 @@ public class FolderServiceTests : TempFolderTest, IAsyncLifetime
         _http.Dispose();
         await _app.StopAsync();
         await _app.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Overrides_are_checked_on_the_server_and_a_second_check_reads_only_what_changed()
+    {
+        var old = Core.Documents.ConfigOpener.Schema; // the server sets the schema of the process
+        try
+        {
+            var first = await _http.GetFromJsonAsync<OverrideSnapshot>("api/roots/one/overrides?generic=gen.json", ApiJson.Options);
+            Assert.Equal(1, first!.RegionsChecked);
+            Assert.Equal(1, first.RegionsRebuilt);
+            Assert.Contains(first.At, a => a.Path == "datamodel/meta/0/layer_short");
+
+            var again = await _http.GetFromJsonAsync<OverrideSnapshot>("api/roots/one/overrides?generic=gen.json", ApiJson.Options);
+            Assert.Equal(0, again!.RegionsRebuilt);
+
+            Put("one/regions/r.json", Region + " ", Parent);
+            File.SetLastWriteTimeUtc(Path.Combine(Parent, "one/regions/r.json"), DateTime.UtcNow.AddMinutes(1));
+            var changed = await _http.GetFromJsonAsync<OverrideSnapshot>("api/roots/one/overrides?generic=gen.json", ApiJson.Options);
+            Assert.Equal(1, changed!.RegionsRebuilt);
+
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, (await _http.GetAsync("api/roots/one/overrides?generic=nope.json")).StatusCode);
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, (await _http.GetAsync("api/roots/one/overrides?generic=regions/r.json")).StatusCode);
+        }
+        finally { Core.Documents.ConfigOpener.Schema = old; }
     }
 
     [Fact]

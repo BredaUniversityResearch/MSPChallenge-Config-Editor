@@ -182,6 +182,35 @@ public class OverrideIndexTests
         return await OverrideIndex.BuildAsync(set, g, P(Generic));
     }
 
+    private static string Show(IEnumerable<RegionValue> l) =>
+        string.Join("|", l.Select(v => $"{v.RegionPath}:{v.Kind}:{(v.Value == null ? "-" : JsonWriter.Compact(v.Value))}:{v.ViewPath}"));
+
+    [Fact]
+    public async Task A_snapshot_sent_over_json_answers_like_the_index_it_came_from()
+    {
+        var local = await Index();
+        var generic = P(Generic);
+        var json = System.Text.Json.JsonSerializer.Serialize(local.ToSnapshot(generic), MspConfig.Stores.ApiJson.Options);
+        var snap = System.Text.Json.JsonSerializer.Deserialize<OverrideSnapshot>(json, MspConfig.Stores.ApiJson.Options)!;
+        var remote = OverrideIndex.FromSnapshot(snap, generic);
+
+        Assert.NotEmpty(snap.At);
+        Assert.Equal(local.RegionsChecked, remote.RegionsChecked);
+        foreach (var path in snap.Fields.Select(f => f.Path).Concat(snap.At.Select(a => a.Path)))
+        {
+            Assert.Equal(Show(local.At(path)), Show(remote.At(path)));
+            Assert.Equal(Show(local.ValuesAt(path)), Show(remote.ValuesAt(path)));
+            Assert.Equal(local.CountBelow(path), remote.CountBelow(path));
+            Assert.Equal(local.RedundantBelow(path), remote.RedundantBelow(path));
+            Assert.Equal(local.OverriddenRegions(path), remote.OverriddenRegions(path));
+        }
+        var edited = (JObject)generic.DeepClone();
+        Assert.Equal(string.Join(";", local.CommonValues(edited).Select(c => c.Path + c.Count + c.GenericCount)),
+            string.Join(";", remote.CommonValues(edited).Select(c => c.Path + c.Count + c.GenericCount)));
+        // values equal to the generic are not sent again
+        Assert.DoesNotContain("\"a\"", string.Concat(snap.At.SelectMany(a => a.Values).Where(v => v.Same).Select(v => v.Json)));
+    }
+
     [Fact]
     public async Task A_rebuild_reads_only_the_changed_regions_and_everything_when_a_generic_changed()
     {

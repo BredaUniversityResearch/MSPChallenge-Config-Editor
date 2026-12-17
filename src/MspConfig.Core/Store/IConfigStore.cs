@@ -51,3 +51,10 @@ public static class StorePaths
         return string.Join('/', parts);
     }
 }
+
+/// <summary>A store whose folder service can check the regions of a generic itself (server folders).</summary>
+public interface IOverrideSource
+{
+    /// <summary>The override snapshot of a generic, or null when the service does not know it.</summary>
+    Task<Documents.OverrideSnapshot?> GetOverridesAsync(string genericPath, CancellationToken ct = default);
+}

@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
 using MspConfig.Core.Store;
 using MspConfig.Stores;
@@ -15,10 +17,16 @@ public static class ServerApp
             foreach (var c in ApiJson.Options.Converters) o.SerializerOptions.Converters.Add(c);
         });
         builder.Services.AddSingleton<RootRegistry>();
+        builder.Services.AddSingleton<OverrideService>();
+        // the override snapshot is a big JSON text; Fastest keeps the time of the compression small
+        builder.Services.AddResponseCompression(o => { o.Providers.Add<BrotliCompressionProvider>(); o.Providers.Add<GzipCompressionProvider>(); });
+        builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+        builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
         builder.Services.AddSingleton(_ => new SchemaSource());
         builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024 * 1024);
         configure?.Invoke(builder);
         var app = builder.Build();
+        app.UseResponseCompression();
 
         var api = app.MapGroup("/api");
         api.MapGet("/roots", (RootRegistry r) => r.List().Select(x => x.Info));
@@ -64,6 +72,10 @@ public static class ServerApp
 
         root.MapPost("/file", async (string id, string path, HttpRequest req, RootRegistry r, CancellationToken ct) =>
             await Guard(r, id, async s => Answer(await s.CreateAsync(path, await Body(req, ct), ct))));
+
+        // the regions' overrides of a generic: the check runs here (aborting the request stops it)
+        root.MapGet("/overrides", async (string id, string generic, OverrideService o, CancellationToken ct) =>
+            await o.SnapshotAsync(id, generic, ct) is { } s ? Results.Json(s, ApiJson.Options) : Results.NotFound());
 
         // The Blazor client (published output copied into wwwroot): any file type, index.html for unknown routes.
         app.UseDefaultFiles();

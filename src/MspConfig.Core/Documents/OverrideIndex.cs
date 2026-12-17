@@ -16,7 +16,7 @@ public sealed record RegionValue(string RegionPath, string RegionName, JNode? Va
 /// Which regions override which values of a generic config. Paths are "/" separated keys into the generic document
 /// (datamodel/meta/3/layer_short); layers and info properties are matched by name, not by position.
 /// </summary>
-public sealed class OverrideIndex
+public sealed partial class OverrideIndex
 {
     private sealed record RegionData(FileEntry Entry, JObject Final, Dictionary<int, int> LayerIndex);
 
@@ -36,6 +36,8 @@ public sealed class OverrideIndex
     private Part? _current;
     private string _genericsStamp = "";
     private List<JObject> _gmeta = new();
+    // an index made from a snapshot (the server did the check): the values per path as they were sent
+    private Dictionary<string, IReadOnlyList<RegionValue>>? _fields;
 
     public int RegionsChecked { get; private set; }
     /// <summary>How many regions of the last build were read again (the others came from the cache).</summary>
@@ -68,6 +70,7 @@ public sealed class OverrideIndex
     /// <summary>Every region that has this field, ordered by the path of its file; the ones that do not set it inherit.</summary>
     public IReadOnlyList<RegionValue> ValuesAt(string path)
     {
+        if (_fields != null) return _fields.TryGetValue(path, out var sent) ? sent : Array.Empty<RegionValue>();
         var own = At(path).ToDictionary(o => o.RegionPath, StringComparer.Ordinal);
         var list = new List<RegionValue>();
         foreach (var r in _regions.OrderBy(r => r.Entry.Path, StringComparer.Ordinal))

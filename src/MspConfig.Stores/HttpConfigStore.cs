@@ -5,7 +5,7 @@ using MspConfig.Core.Store;
 namespace MspConfig.Stores;
 
 /// <summary>Client of the folder service (MspConfig.Server): one root of it. Base address ends at the site root.</summary>
-public sealed class HttpConfigStore(HttpClient http, RootInfo root) : IConfigStore
+public sealed class HttpConfigStore(HttpClient http, RootInfo root) : IConfigStore, IOverrideSource
 {
     private string Url(string tail, string? path = null, long? expected = null)
     {
@@ -24,6 +24,14 @@ public sealed class HttpConfigStore(HttpClient http, RootInfo root) : IConfigSto
 
     public async Task<IReadOnlyList<FileInfoEntry>> ListAsync(CancellationToken ct = default) =>
         await http.GetFromJsonAsync<List<FileInfoEntry>>(Url("files"), ApiJson.Options, ct) ?? new List<FileInfoEntry>();
+
+    public async Task<Core.Documents.OverrideSnapshot?> GetOverridesAsync(string genericPath, CancellationToken ct = default)
+    {
+        using var r = await http.GetAsync(Url("overrides") + "?generic=" + Uri.EscapeDataString(genericPath), ct);
+        if (r.StatusCode == HttpStatusCode.NotFound) return null;
+        r.EnsureSuccessStatusCode();
+        return await r.Content.ReadFromJsonAsync<Core.Documents.OverrideSnapshot>(ApiJson.Options, ct);
+    }
 
     public async Task<byte[]> ReadAsync(string path, CancellationToken ct = default)
     {
