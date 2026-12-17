@@ -4,9 +4,14 @@
 @using System.Text.RegularExpressions
 @if (PendingGen != null) { <div class="menu-backdrop" @onclick="Service.DiscardGenericEdit"></div> }
 @if (_field?.UiLabel is { } uiLabel) { <div class="ui-label">@uiLabel</div> }
-<div class="row @(Problem != null ? "bad" : ProblemBelow ? "bad-below" : "") @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Tip"
+<div class="row @(Problem != null ? "bad" : ProblemBelow ? "bad-below" : "") @(Problem == null && RowIssues.Count > 0 ? "warn-row" : "") @(PendingGen != null ? "pending-row" : "") @(Selected ? "selected" : "") @(ViewTree.CanOpen(Row) ? "nav" : "")" @onclick="OnSelect" title="@Tip"
      draggable="@DragAttr" data-list="@DragList" data-idx="@DragIdx">
     <span class="cap">@ViewTree.Caption(Row, ItemLabelKey)</span>
+    @if (RowIssues.Count > 0)
+    {
+        var worst = RowIssues[0].Severity;
+        <span class="issue-icon @(worst == IssueSeverity.Error ? "err" : "warn")" title="@string.Join("\n", RowIssues.Select(i => i.Message))">@(worst == IssueSeverity.Error ? "!" : "\u26A0")</span>
+    }
     @if (OverrideCount > 0)
     {
         <span class="chip c-overrides @(CanShowRegions ? "click" : "")" title="@OverrideCount region value(s) replace the generic here or below@(CanShowRegions ? " (click to list the regions)" : "")"
@@ -175,6 +180,8 @@
     private string _newName = "";
     private string? ItemLabelKey => Path is { } p && p.Contains('/') ? Schema.Lookup(ParentPath)?.ItemLabel : null;
     private string Tip => Problem != null ? Problem.Message + "\n" + Full : Full;
+    // the issues (errors first) listed for exactly this field
+    private List<Issue> RowIssues => Path == null ? new() : (Service.Current?.Issues.Where(i => i.Path == Path && i.Severity != IssueSeverity.Info).OrderBy(i => i.Severity).ToList() ?? new());
     private Issue? Problem => Path == null ? null
         : Service.Current?.Issues.FirstOrDefault(i => i.Severity == IssueSeverity.Error && i.Path == Path);
     private bool ProblemBelow => Path != null && !IsLeaf

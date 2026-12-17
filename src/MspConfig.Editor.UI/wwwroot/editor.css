@@ -219,3 +219,9 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .val-new { color: var(--t-1d6b2f); font-weight: 600; }
 .issue.info .sev { white-space: nowrap; }
 .issue.info .sev { width: auto; min-width: 56px; padding: 0 8px; }
+
+/* an issue listed for this field: an icon after the name (hover shows the messages) */
+.issue-icon { flex: none; width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 50%; font-size: 10px; font-weight: 700; cursor: help; }
+.issue-icon.err { background: var(--b-c62828); color: #fff; }
+.issue-icon.warn { color: var(--t-8a5a00); font-size: 13px; width: auto; }
+.row.warn-row { box-shadow: inset 3px 0 0 var(--b-e8c66a); }
