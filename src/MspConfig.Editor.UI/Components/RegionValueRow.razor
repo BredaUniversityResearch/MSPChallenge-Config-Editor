@@ -7,8 +7,7 @@
     <div class="menu-backdrop" @onclick="Service.DiscardRegionEdit"></div>
 }
 <div class="row @(pending != null ? "pending-row" : "") @(Linked ? "nav" : "")" title="@Value.RegionPath">
-    <span class="cap link" title="Open @Value.RegionPath at this value" @onclick="OpenRegion">@Value.RegionName</span>
-    @if (MatchesSuggestion) { <span class="chip c-ok" title="This style is the one suggested as the generic value">matches suggestion</span> }
+    <span class="cap link" title="Open @Value.RegionPath at this value" @onclick="OpenRegion">@(Label ?? Value.RegionName)</span>
     @if (Value.Kind == RegionValueKind.Overridden) { <span class="chip c-over" title="The region sets its own value">overridden</span> }
     else if (Value.Kind == RegionValueKind.Null) { <span class="chip c-none" title="The region switches the generic value off">none</span> }
     @if (_field?.OverridableForced == true && Value.Kind is RegionValueKind.Overridden or RegionValueKind.Null)
@@ -50,10 +49,6 @@
         </div>
     }
 </div>
-@if (StyleFields is { } fields)
-{
-    <StyleFieldList Fields="fields" />
-}
 @if (pending != null)
 {
     <div class="row-confirm">
@@ -66,15 +61,9 @@
     [Parameter, EditorRequired] public RegionValue Value { get; set; } = null!;
     /// <summary>The path of the generic field the column lists (what the schema knows is looked up with it).</summary>
     [Parameter] public string GenericPath { get; set; } = "";
+    /// <summary>Shown instead of the region name (a field name, when the rows are grouped under a region).</summary>
+    [Parameter] public string? Label { get; set; }
     [Parameter] public EventCallback<RegionValue> OnOpenRegion { get; set; }
-
-    // a layer_type entry is shown with its fields: the style a moderator compares between the regions
-    private IEnumerable<KeyValuePair<string, JNode>>? StyleFields =>
-        Value.Value is JObject o && Regex.IsMatch(GenericPath, @"/layer_type/\d+$") ? o.Items : null;
-
-    private bool MatchesSuggestion =>
-        StyleFields != null && Service.Current?.Issues.FirstOrDefault(i => i.Code == "common_override" && i.Path == GenericPath)?.Suggested is { } sug
-        && JsonWriter.Compact(sug) == JsonWriter.Compact(Value.Value!);
 
     private enum Ctl { Text, Bool, Select, Flag }
     private static readonly Regex NumberRx = new(@"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$", RegexOptions.Compiled);
