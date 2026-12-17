@@ -25,19 +25,17 @@
     <div class="col-rows">
         @if (Column.Overrides is { } list)
         {
-            @if (Service.Edit?.Find(Column.Prefix)?.Value is { } genericValue)
-            {
-                <div class="row region-head"><span class="cap">generic</span><span class="chip c-generic">this file</span></div>
-                <StyleFieldList Fields="GenericFields(genericValue)" />
-            }
             @foreach (var o in list)
             {
-                <div class="row region-head" title="@o.RegionPath">
+                <div class="region-title" title="@o.RegionPath">
                     <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(o)">@o.RegionName</span>
                     @if (MatchesSuggestion(o)) { <span class="chip c-ok" title="This is the value suggested as the generic one">matches suggestion</span> }
                 </div>
+                @{ string? lastSection = null; }
                 @foreach (var f in FieldValues(o))
                 {
+                    @if (f.Section != null && f.Section != lastSection) { <div class="group-title">@f.Section</div> }
+                    @{ lastSection = f.Section; }
                     <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@f.Path" OnOpenRegion="OnOpenRegion" />
                 }
             }
@@ -78,25 +76,23 @@
     [Parameter, EditorRequired] public ColumnState.Column Column { get; set; } = null!;
     // the fields of one region's style as single values (each one editable like any region value), cached per column
     private ColumnState.Column? _fieldsFor;
-    private Dictionary<string, List<(string Key, string Path, RegionValue Value)>> _fields = new();
-    private IEnumerable<KeyValuePair<string, JNode>> GenericFields(JNode value) =>
-        value is JObject o ? o.Items : new List<KeyValuePair<string, JNode>> { new(LastKey, value) };
-
+    private Dictionary<string, List<(string Key, string Path, RegionValue Value, string? Section)>> _fields = new();
     private string LastKey => Column.Prefix[(Column.Prefix.LastIndexOf('/') + 1)..];
 
     // what a region section holds: a style entry (layer_type/N) one row per field, anything else the one value
-    private List<(string Key, string Path, RegionValue Value)> FieldValues(RegionValue region)
+    private List<(string Key, string Path, RegionValue Value, string? Section)> FieldValues(RegionValue region)
     {
         if (!ReferenceEquals(_fieldsFor, Column)) { _fieldsFor = Column; _fields = new(); }
         if (_fields.TryGetValue(region.RegionPath, out var cached)) return cached;
-        var list = new List<(string, string, RegionValue)>();
+        var list = new List<(string, string, RegionValue, string?)>();
         if (ColumnState.IsStyle(Column.Prefix) && Overrides != null && region.Value is JObject style)
         {
-            foreach (var key in style.Keys)
-                if (Overrides.ValuesAt(Column.Prefix + "/" + key).FirstOrDefault(v => v.RegionPath == region.RegionPath) is { } v)
-                    list.Add((key, Column.Prefix + "/" + key, v));
+            // in the order and the sections of the schema, like the fields column of the generic
+            foreach (var (key, section) in Schema.Layout(Column.Prefix, style.Keys.ToList()))
+                if (style.Has(key) && Overrides.ValuesAt(Column.Prefix + "/" + key).FirstOrDefault(v => v.RegionPath == region.RegionPath) is { } v)
+                    list.Add((key, Column.Prefix + "/" + key, v, section));
         }
-        else list.Add((LastKey, Column.Prefix, region));
+        else list.Add((LastKey, Column.Prefix, region, null));
         return _fields[region.RegionPath] = list;
     }
 

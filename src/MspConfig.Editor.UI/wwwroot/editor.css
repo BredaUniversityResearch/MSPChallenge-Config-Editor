@@ -232,3 +232,5 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .style-fields .sf-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn.apply { margin-left: 8px; }
 .chip.c-ok { background: var(--b-e7f7ea); color: var(--t-1d6b2f); }
+.region-title { margin-top: 12px; padding: 4px 8px; display: flex; gap: 8px; align-items: center; font-weight: 600;
+  color: var(--t-1a4fa0); background: var(--b-e6f0ff); border-left: 3px solid var(--b-1a4fa0); }
