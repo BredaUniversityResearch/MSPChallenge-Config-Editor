@@ -49,6 +49,19 @@
         </div>
     }
 </div>
+@if (StyleFields is { } fields)
+{
+    var generic = Service.Edit?.Find(GenericPath)?.Value as JObject;
+    <div class="style-fields">
+        @foreach (var f in fields)
+        {
+            var same = generic?.Get(f.Key) is { } g && JsonWriter.Compact(g) == JsonWriter.Compact(f.Value);
+            <div class="sf @(same ? "" : "diff")" title="@(same ? "Same as the generic" : "Differs from the generic: " + (generic?.Get(f.Key) is { } gv ? JsonWriter.Compact(gv) : "(not set)"))">
+                <span class="sf-key">@f.Key</span><span class="sf-val">@ViewTree.Summary(f.Value)</span>
+            </div>
+        }
+    </div>
+}
 @if (pending != null)
 {
     <div class="row-confirm">
@@ -62,6 +75,10 @@
     /// <summary>The path of the generic field the column lists (what the schema knows is looked up with it).</summary>
     [Parameter] public string GenericPath { get; set; } = "";
     [Parameter] public EventCallback<RegionValue> OnOpenRegion { get; set; }
+
+    // a layer_type entry is shown with its fields: the style a moderator compares between the regions
+    private IEnumerable<KeyValuePair<string, JNode>>? StyleFields =>
+        Value.Value is JObject o && Regex.IsMatch(GenericPath, @"/layer_type/\d+$") ? o.Items : null;
 
     private enum Ctl { Text, Bool, Select, Flag }
     private static readonly Regex NumberRx = new(@"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$", RegexOptions.Compiled);

@@ -8,7 +8,7 @@ namespace MspConfig.Core.Documents;
 public enum IssueSeverity { Error, Warning, Info }
 
 /// <summary>A finding about an open config. Path is "/" separated keys into the view ("" for the whole config).</summary>
-public sealed record Issue(IssueSeverity Severity, string Code, string Path, string Message);
+public sealed record Issue(IssueSeverity Severity, string Code, string Path, string Message, JNode? Suggested = null);
 
 /// <summary>A config opened read only: the document, its labelled final view, and what is wrong with it.</summary>
 public sealed class OpenedConfig

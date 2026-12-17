@@ -1,3 +1,4 @@
+@inject WorkspaceService Service
 @if (Config.Issues.Count == 0)
 {
     <p class="muted">No issues.</p>
@@ -14,6 +15,10 @@ else
                     <span class="issue-code">@i.Code</span>
                     <span class="path issue-path">@i.Path</span>
                     <span class="issue-msg">@i.Message</span>
+                    @if (i.Suggested != null && Service.CanEdit && Service.Edit is { IsGeneric: true })
+                    {
+                        <button class="btn apply" title="Make this the generic value (unsaved until you save)" @onclick="() => Service.ApplySuggestion(i)">Apply</button>
+                    }
                 </div>
             </div>
         }

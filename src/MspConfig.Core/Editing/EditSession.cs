@@ -165,6 +165,15 @@ public sealed partial class EditSession
         return Run(new CommandBuilder(Document, Pool).Put(steps, value, label ?? "Set " + viewPath, viewPath));
     }
 
+    /// <summary>Makes a generic value (also a whole object such as a layer_type style) the given one, e.g. a suggestion.</summary>
+    public EditResult ApplyValue(string path, JNode value)
+    {
+        if (!IsGeneric) return EditResult.Fail("Only a generic config takes a suggested value.");
+        var steps = Steps(path);
+        if (steps.Length == 0 || steps[0] == "metadata") return EditResult.Fail("The metadata is not edited here.");
+        return Run(new CommandBuilder(Document, Pool).Put(steps, value.DeepClone(), "Apply common value at " + path, path));
+    }
+
     public EditResult SetNone(string viewPath) => Set(viewPath, JNull.Create(), "Set " + viewPath + " to NULL");
 
     /// <summary>Removes the region's own value so that the inherited one shows again.</summary>

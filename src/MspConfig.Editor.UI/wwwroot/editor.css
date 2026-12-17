@@ -225,3 +225,10 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .issue-icon.err { background: var(--b-c62828); color: #fff; }
 .issue-icon.warn { color: var(--t-8a5a00); font-size: 13px; width: auto; }
 .row.warn-row { box-shadow: inset 3px 0 0 var(--b-e8c66a); }
+
+.style-fields { padding: 0 8px 6px 22px; border-bottom: 1px solid var(--b-e6e9ee); }
+.style-fields .sf { display: flex; gap: 8px; font-size: 12px; line-height: 17px; }
+.style-fields .sf-key { flex: 0 0 45%; color: var(--t-6b7686); overflow: hidden; text-overflow: ellipsis; }
+.style-fields .sf-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.style-fields .sf.diff .sf-val { font-weight: 600; color: var(--t-8a5a00); }
+.btn.apply { margin-left: 8px; }

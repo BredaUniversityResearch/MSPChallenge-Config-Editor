@@ -428,6 +428,14 @@ public sealed class WorkspaceService
 
     public void ClearSave() { LastSave = null; Changed?.Invoke(); }
 
+    /// <summary>The Apply button of a common-value issue: the generic takes the suggested value (unsaved until Save).</summary>
+    public void ApplySuggestion(Issue issue)
+    {
+        if (Edit is not { IsGeneric: true } || issue.Suggested == null) return;
+        if (Edit.ApplyValue(issue.Path, issue.Suggested) is { Ok: true }) { LastSave = null; Rebind(); }
+        else Changed?.Invoke();
+    }
+
     public void Undo() { if (Edit?.Undo() == true) { LastSave = null; Rebind(); } }
     public void Redo() { if (Edit?.Redo() == true) { LastSave = null; Rebind(); } }
 
@@ -490,7 +498,7 @@ public sealed class WorkspaceService
                 what = text.Length > 60 ? text[..57] + "..." : text;
             }
             opened.Issues.Add(new Issue(IssueSeverity.Warning, "common_override", c.Path,
-                $"{c.Count} of {c.Total} regions have {what}, {c.GenericCount} have the generic value: consider making it the generic value."));
+                $"{c.Count} of {c.Total} regions have {what}, {c.GenericCount} have the generic value: consider making it the generic value.", c.Value));
         }
     }
 

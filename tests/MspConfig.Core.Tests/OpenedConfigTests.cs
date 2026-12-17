@@ -1,3 +1,4 @@
+using MspConfig.Core.Editing;
 using MspConfig.Core.Documents;
 using MspConfig.Core.Json;
 using MspConfig.Core.Merge;
@@ -337,5 +338,23 @@ public class OverrideIndexTests
         Assert.Equal("datamodel/meta/0/layer_type/0", c.Path);
         Assert.Equal(2, c.Count);
         Assert.Equal("lineColor, lineWidth", c.Detail);
+    }
+
+    [Fact]
+    public async Task Apply_puts_a_whole_style_into_the_generic_and_undo_restores_it()
+    {
+        const string gen = """{"metadata":{"data_model_hash":"h"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_type":{"0":{"lineColor":"#111","lineWidth":1}}}]}}""";
+        var store = new MemoryConfigStore().Add("gen.json", gen)
+            .Add("r1.json", """{"metadata":{"parent":"gen","region":"r1"},"datamodel":{"meta":[]}}""");
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var opened = await ConfigOpener.OpenAsync(set, set.Find("gen.json")!);
+        var s = EditSession.Open(opened)!;
+        const string path = "datamodel/meta/0/layer_type/0";
+        Assert.True(s.ApplyValue(path, P("""{"lineColor":"#222","lineWidth":2}""")).Ok);
+        Assert.Contains("""{"lineColor":"#222","lineWidth":2}""", Compact(s.Document));
+        Assert.True(s.Undo());
+        Assert.Contains("""{"lineColor":"#111","lineWidth":1}""", Compact(s.Document));
     }
 }
