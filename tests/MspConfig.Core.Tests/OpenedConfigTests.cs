@@ -212,6 +212,18 @@ public class OverrideIndexTests
     }
 
     [Fact]
+    public async Task A_region_with_the_generics_own_value_is_not_overridden()
+    {
+        var index = await Index();
+        const string path = "datamodel/meta/0/layer_short";
+        Assert.Equal(2, index.OverriddenRegions(path).Count); // r and r2 set another value than "a"
+        Assert.Equal(2, index.OverriddenRegions(path, P(Generic)).Count);
+        var other = P(Generic.Replace("\"layer_short\":\"a\"", "\"layer_short\":\"other\""));
+        var left = index.OverriddenRegions(path, other); // r2 has "other": the same as this generic
+        Assert.Equal(new[] { "r.json" }, left.ToArray());
+    }
+
+    [Fact]
     public async Task A_rebuild_reads_only_the_changed_regions_and_everything_when_a_generic_changed()
     {
         var store = new MemoryConfigStore().Add("gen.json", Generic).Add("r.json", Region).Add("r2.json", Region2).Add("r3.json", Region3);

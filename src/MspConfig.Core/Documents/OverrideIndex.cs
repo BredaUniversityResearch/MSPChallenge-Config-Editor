@@ -50,7 +50,11 @@ public sealed partial class OverrideIndex
         _at.TryGetValue(path, out var l) ? l : Array.Empty<RegionValue>();
 
     /// <summary>The files of the regions that override (or switch off) something at this path or anywhere below it.</summary>
-    public IReadOnlySet<string> OverriddenRegions(string path)
+    /// <summary>
+    /// With <paramref name="genericDoc"/>, a region whose value at the path equals the generic's is left out: the schema
+    /// may allow the override, but nothing is overridden then.
+    /// </summary>
+    public IReadOnlySet<string> OverriddenRegions(string path, JObject? genericDoc = null)
     {
         var set = new HashSet<string>(StringComparer.Ordinal);
         var below = path + "/";
@@ -58,6 +62,11 @@ public sealed partial class OverrideIndex
             if (key == path || key.StartsWith(below, StringComparison.Ordinal))
                 foreach (var v in values)
                     if (v.Kind is RegionValueKind.Overridden or RegionValueKind.Null) set.Add(v.RegionPath);
+        if (genericDoc != null && set.Count > 0 && Navigate(genericDoc, path) is { } mine)
+        {
+            var own = JsonWriter.Compact(mine);
+            set.ExceptWith(ValuesAt(path).Where(v => v.Value != null && JsonWriter.Compact(v.Value) == own).Select(v => v.RegionPath));
+        }
         return set;
     }
 
