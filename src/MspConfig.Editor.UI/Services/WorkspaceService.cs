@@ -473,10 +473,15 @@ public sealed class WorkspaceService
         opened.Issues.RemoveAll(i => i.Code == "common_override");
         foreach (var c in index.CommonValues(doc))
         {
-            var text = JsonWriter.Compact(c.Value);
-            if (text.Length > 60) text = text[..57] + "...";
+            string what;
+            if (c.Detail != null) what = $"the same values here ({c.Detail})";
+            else
+            {
+                var text = JsonWriter.Compact(c.Value);
+                what = text.Length > 60 ? text[..57] + "..." : text;
+            }
             opened.Issues.Add(new Issue(IssueSeverity.Warning, "common_override", c.Path,
-                $"{c.Count} of {c.Total} regions have {text}, {c.GenericCount} have the generic value: consider making it the generic value."));
+                $"{c.Count} of {c.Total} regions have {what}, {c.GenericCount} have the generic value: consider making it the generic value."));
         }
     }
 

@@ -71,7 +71,7 @@ public sealed class OverrideIndex
     /// A value that more regions have than the generic: the generic could take it instead.
     /// Count regions have Value, GenericCount have the generic's value, Total have the field.
     /// </summary>
-    public sealed record CommonValue(string Path, JNode Value, int Count, int GenericCount, int Total);
+    public sealed record CommonValue(string Path, JNode Value, int Count, int GenericCount, int Total, string? Detail = null);
 
     /// <summary>
     /// The overridden paths where one other value (held by at least 2 regions) is held by more regions than the
@@ -81,7 +81,8 @@ public sealed class OverrideIndex
     public IReadOnlyList<CommonValue> CommonValues(JObject genericDoc)
     {
         var found = new List<CommonValue>();
-        foreach (var path in _at.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        // an entry of layer_type is one style: it is compared as a whole, not field by field
+        foreach (var path in _at.Keys.Select(UnitOf).Distinct().OrderBy(k => k, StringComparer.Ordinal))
         {
             var mine = Navigate(genericDoc, path);
             if (mine == null) continue;
@@ -93,10 +94,19 @@ public sealed class OverrideIndex
                 .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
                 .FirstOrDefault();
             if (best == null || best.Count() < 2 || best.Count() <= generic) continue;
-            found.Add(new CommonValue(path, best.First().Value!, best.Count(), generic, values.Count));
+            var value = best.First().Value!;
+            string? detail = null;
+            if (value is JObject vo && mine is JObject mo)
+                detail = string.Join(", ", vo.Keys.Where(k => mo.Get(k) is not { } g || JsonWriter.Compact(g) != JsonWriter.Compact(vo.Get(k)!)).Take(6));
+            found.Add(new CommonValue(path, value, best.Count(), generic, values.Count, detail));
         }
         return found;
     }
+
+    private static readonly System.Text.RegularExpressions.Regex Unit = new(@"^datamodel/meta/\d+/layer_type/\d+(?=/|$)");
+
+    /// <summary>The path that is compared as a whole: an entry of layer_type, else the path itself.</summary>
+    private static string UnitOf(string path) => Unit.Match(path) is { Success: true } m ? m.Value : path;
 
     private static JNode? Navigate(JNode root, string path)
     {

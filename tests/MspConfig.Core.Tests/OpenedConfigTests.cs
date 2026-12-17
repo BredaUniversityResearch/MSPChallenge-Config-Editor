@@ -320,4 +320,22 @@ public class OverrideIndexTests
         Layer(edited).Set("layer_short", new JString("x"));
         Assert.Empty(idx.CommonValues(edited));
     }
+
+    [Fact]
+    public async Task A_layer_type_entry_is_suggested_as_a_whole()
+    {
+        const string gen = """{"metadata":{"name":"gen"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_name":"A","layer_type":{"0":{"lineColor":"#111","lineWidth":1}}}]}}""";
+        static string Rg(string n, string layer, string color) =>
+            "{\"metadata\":{\"parent\":\"gen\",\"region\":\"" + n + "\"},\"datamodel\":{\"meta\":[{\"msp_config_generic_name\":\"A\",\"layer_name\":\"" +
+            layer + "\",\"layer_type\":{\"0\":{\"lineColor\":\"" + color + "\",\"lineWidth\":2}}}]}}";
+        var store = new MemoryConfigStore().Add("gen.json", gen).Add("r1.json", Rg("r1", "A_1", "#222")).Add("r2.json", Rg("r2", "A_2", "#222"));
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var idx = await OverrideIndex.BuildAsync(set, set.Find("gen.json")!, P(gen));
+        var c = idx.CommonValues(P(gen)).Single();
+        Assert.Equal("datamodel/meta/0/layer_type/0", c.Path);
+        Assert.Equal(2, c.Count);
+        Assert.Equal("lineColor, lineWidth", c.Detail);
+    }
 }
