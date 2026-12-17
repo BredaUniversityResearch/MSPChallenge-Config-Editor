@@ -177,7 +177,8 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 
 /* Issues and Impact over the columns */
 .overlay-back { position: fixed; inset: 0; z-index: 80; background: rgba(20, 28, 40, .35); }
-.overlay { position: fixed; z-index: 81; inset: 8% 10%; display: flex; flex-direction: column; background: var(--b-fff); border: 1px solid var(--b-c3cad4); border-radius: 6px; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
+.overlay { position: fixed; z-index: 81; inset: 8% auto auto 50%; transform: translateX(-50%); width: max-content;
+  min-width: min(36em, 92vw); max-width: 92vw; max-height: 84vh; display: flex; flex-direction: column; background: var(--b-fff); border: 1px solid var(--b-c3cad4); border-radius: 6px; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
 .overlay-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--b-d5dae1); }
 .overlay-body { flex: 1; overflow: auto; padding: 8px 12px; }
 .tab { border-bottom: 1px solid var(--b-d5dae1); border-radius: 4px; }
@@ -200,8 +201,7 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .issue-path { flex: 0 1 auto; overflow-wrap: anywhere; }
 .issue-msg { flex: 1 1 26em; min-width: 0; }
 /* a narrow list: severity, code, path and message each on their own line */
-.issues-list { container-type: inline-size; }
-@container (max-width: 560px) {
+@media (max-width: 700px) { /* a narrow window: the parts of an issue stack */
   .issue-main > * { flex: 0 0 100%; width: auto; text-align: left; }
   .issue .sev { align-self: flex-start; flex: none; width: auto; padding: 0 10px; }
 }
@@ -230,3 +230,10 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .chip.c-ok { background: var(--b-e7f7ea); color: var(--t-1d6b2f); }
 .region-title { margin-top: 12px; padding: 4px 8px; display: flex; gap: 8px; align-items: center; font-weight: 600;
   color: var(--t-1a4fa0); background: var(--b-e6f0ff); border-left: 3px solid var(--b-1a4fa0); }
+.issue-main { flex-wrap: nowrap; }
+.issue-path, .issue-msg { flex: none; white-space: nowrap; }
+.issue-main .apply { margin-left: auto; }
+@media (max-width: 700px) {
+  .issue-main { flex-wrap: wrap; }
+  .issue-path, .issue-msg { white-space: normal; }
+}
