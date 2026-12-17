@@ -473,6 +473,11 @@ public sealed class WorkspaceService
         opened.Issues.RemoveAll(i => i.Code == "common_override");
         foreach (var c in index.CommonValues(doc))
         {
+            // only a single value or a style: not a whole section or a list (regions add to those), nor a layer name
+            // (every region has its own layers)
+            var isStyle = System.Text.RegularExpressions.Regex.IsMatch(c.Path, @"/layer_type/\d+$");
+            if (!isStyle && c.Value is JObject or JArray) continue;
+            if (ConfigOpener.Schema?.Lookup(c.Path) is { Reference: not null }) continue;
             string what;
             if (c.Detail != null) what = $"the same values here ({c.Detail})";
             else
