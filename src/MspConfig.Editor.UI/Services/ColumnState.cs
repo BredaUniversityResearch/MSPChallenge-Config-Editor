@@ -58,7 +58,13 @@ public sealed class ColumnState
         var col = Columns[column];
         col.Selected = row.Key;
         var path = PathOf(col, row);
-        if (ViewTree.CanOpen(row)) Columns.Add(new Column(row.Key, path, ViewTree.Rows(row)));
+        if (ViewTree.CanOpen(row))
+        {
+            Columns.Add(new Column(row.Key, path, ViewTree.Rows(row)));
+            // a style is compared between the regions as a whole: its region values open next to its fields
+            if (Overrides != null && IsStyle(path) && Overrides.CountBelow(path) > 0)
+                Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
+        }
         else if (Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true) Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
     }
 
