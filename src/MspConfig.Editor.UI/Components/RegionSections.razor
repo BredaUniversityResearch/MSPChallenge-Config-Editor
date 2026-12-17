@@ -53,11 +53,14 @@
 
     protected override void OnParametersSet()
     {
-        if (ReferenceEquals(_fieldsFor, Column)) return;
-        _fieldsFor = Column;
-        _fields = new();
-        _mode = ColumnState.IsWhole(Column.Prefix) ? Mode.Entries : ColumnState.InWhole(Column.Prefix) ? Mode.Fields : Mode.Single;
-        _overridden = _mode != Mode.Single && Overrides != null ? Overrides.OverriddenRegions(Column.Prefix, Service.Edit?.OriginalDocument) : new HashSet<string>();
+        if (!ReferenceEquals(_fieldsFor, Column))
+        {
+            _fieldsFor = Column;
+            _fields = new();
+            _mode = ColumnState.IsWhole(Column.Prefix) ? Mode.Entries : ColumnState.InWhole(Column.Prefix) ? Mode.Fields : Mode.Single;
+        }
+        // against the generic as it is now, also with unsaved changes (an applied fix makes the region match it)
+        _overridden = _mode != Mode.Single && Overrides != null ? Overrides.OverriddenRegions(Column.Prefix, Service.Edit?.Document) : new HashSet<string>();
     }
 
     // what a region section holds in the Fields mode one row per field, in the Single mode the one value
