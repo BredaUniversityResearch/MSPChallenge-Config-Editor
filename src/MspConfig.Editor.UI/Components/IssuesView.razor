@@ -4,17 +4,20 @@
 }
 else
 {
-    <table class="issues">
+    <div class="issues-list">
         @foreach (var i in Config.Issues.OrderBy(i => i.Severity))
         {
-            <tr class="@i.Severity.ToString().ToLowerInvariant()" @onclick="() => OnOpen.InvokeAsync(i)">
-                <td><span class="sev">@i.Severity.ToString().ToLowerInvariant()</span></td>
-                <td>@i.Code</td>
-                <td class="path">@i.Path</td>
-                <td>@i.Message</td>
-            </tr>
+            <div class="issue @i.Severity.ToString().ToLowerInvariant()">
+                <button class="goto" title="Go to the field" disabled="@(i.Path.Length == 0)" @onclick="() => OnOpen.InvokeAsync(i)">&#8599;</button>
+                <span class="sev">@i.Severity.ToString().ToLowerInvariant()</span>
+                <span class="issue-code">@i.Code</span>
+                <div class="issue-text">
+                    <span class="path issue-path">@i.Path</span>
+                    <span class="issue-msg">@i.Message</span>
+                </div>
+            </div>
         }
-    </table>
+    </div>
 }
 
 @code {

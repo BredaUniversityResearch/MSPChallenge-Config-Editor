@@ -186,3 +186,19 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 .info-bar { padding: 5px 10px; font-size: 12px; color: var(--t-5a4a14); background: var(--b-fff8e0); border-bottom: 1px solid var(--b-ecd9a0); }
 .menu-note { max-width: 300px; padding: 8px 12px; font-size: 12px; color: var(--t-5a4a14); background: var(--b-fff8e0); }
 .impact .save-list { max-height: none; overflow: visible; }
+
+/* issues: a row per issue; the message sits right of the path, and drops beneath it when there is no room */
+.issues-list { display: flex; flex-direction: column; }
+.issue { display: flex; align-items: baseline; gap: 10px; padding: 4px 8px; border-bottom: 1px solid var(--b-e6e9ee); }
+.issue:hover { background: var(--b-eef1f5); }
+.issue .goto { flex: none; width: 22px; border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: var(--t-1a4fa0); border-radius: 4px; }
+.issue .goto:hover:not(:disabled) { background: var(--b-dbe8ff); }
+.issue .goto:disabled { visibility: hidden; }
+.issue .sev { flex: none; width: 56px; text-align: center; }
+.issue-code { flex: none; width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.issue-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; align-items: baseline; }
+.issue-path { flex: 0 1 auto; overflow-wrap: anywhere; }
+.issue-msg { flex: 1 1 26em; min-width: 0; }
+.issue.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); }
+.issue.warning .sev { background: var(--b-fff0cc); color: var(--t-8a5a00); }
+.issue.info .sev { background: var(--b-e6f0ff); color: var(--t-1a4fa0); }
