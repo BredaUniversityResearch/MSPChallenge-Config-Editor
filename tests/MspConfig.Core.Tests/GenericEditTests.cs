@@ -160,6 +160,42 @@ public class GenericEditTests
         Assert.Equal(1, r.Affected);
     }
 
+    private const string WholeSchema = """
+        {"properties":{"datamodel":{"properties":{"meta":{"items":{"properties":{
+          "layer_type":{"type":"object","x-as-whole":true,"patternProperties":{"[0-9]+":{"type":"object"}}}}}}}}}}
+        """;
+
+    private const string GenericWithType = """{"metadata":{},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_geotype":"polygon","layer_type":{"0":{"displayName":"t","value":0}}}]}}""";
+    private const string RegionWithType = """{"metadata":{"parent":"gen","region":"r"},"datamodel":{"meta":[{"msp_config_generic_name":"A","layer_name":"A_r","layer_type":{"0":{"displayName":"x","value":0}}}]}}""";
+
+    [Fact]
+    public async Task A_whole_unit_of_a_region_that_equals_the_edited_generic_is_shown_as_removed_and_pruned_on_save()
+    {
+        var old = ConfigOpener.Schema;
+        ConfigOpener.Schema = Core.Schema.FieldSchema.Parse(WholeSchema);
+        try
+        {
+            var store = new MemoryConfigStore().Add("gen.json", GenericWithType).Add("r.json", RegionWithType);
+            var (set, s) = await OpenGeneric(store);
+            s.Set("datamodel/meta/0/layer_type/0/displayName", new JString("x")); // the generic takes the region's value
+            var r = await ImpactChecker.CheckAsync(set, s.Entry, s.OriginalDocument, s.Document);
+            var change = Assert.Single(Assert.Single(r.Regions).Changes!);
+            Assert.Equal("datamodel/meta/0/layer_type", change.GenericPath);
+            Assert.Contains("\"x\"", change.Old);
+            Assert.Equal("", change.New);
+
+            // the region save removes it as well (here against the generic as it is on disk: not equal yet, so nothing)
+            var region = EditSession.Open(await ConfigOpener.OpenAsync(set, set.Find("r.json")!))!;
+            Assert.DoesNotContain(ConfigSaver.PrunePlan(region), p => string.Join("/", p) == "datamodel/meta/0/layer_type");
+            store.Add("gen.json", GenericWithType.Replace("\"t\"", "\"x\""));
+            await set.ScanAsync();
+            await set.ClassifyAllAsync();
+            region = EditSession.Open(await ConfigOpener.OpenAsync(set, set.Find("r.json")!))!;
+            Assert.Contains(ConfigSaver.PrunePlan(region), p => string.Join("/", p) == "datamodel/meta/0/layer_type");
+        }
+        finally { ConfigOpener.Schema = old; }
+    }
+
     [Fact]
     public async Task A_change_nobody_inherits_changes_nothing()
     {

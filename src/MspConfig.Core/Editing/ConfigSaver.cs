@@ -23,7 +23,11 @@ public static class ConfigSaver
     /// <summary>The overrides that equal the generic (or null where the generic has nothing): what the save removes.</summary>
     public static IReadOnlyList<string[]> PrunePlan(EditSession s)
     {
-        return s.IsGeneric ? new List<string[]>() : PrunePlan(s.Opened.View); // a generic has no pool: nothing equals it
+        if (s.IsGeneric || s.Opened.Pool is not { } pool) return new List<string[]>(); // a generic has no pool: nothing equals it
+        var plan = PrunePlan(s.Opened.View).ToList();
+        // a whole unit (x-as-whole) that equals the generic's is removed in one piece
+        foreach (var unit in WholeUnits.EqualToGeneric(s.Document, pool, s.Opened.Final)) plan.Add(unit.Split('/'));
+        return plan;
     }
 
     /// <summary>The same for the labelled view of a region.</summary>

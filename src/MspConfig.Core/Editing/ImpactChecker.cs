@@ -74,7 +74,7 @@ public static class ImpactChecker
         return Folded(changed).Take(MaxChanges).Select(p => new ImpactChange(p, p, Text(At(before, p)), Text(At(after, p)))).ToList();
     }
 
-    private static JNode? At(JNode? root, string path)
+    internal static JNode? At(JNode? root, string path)
     {
         var cur = root;
         foreach (var part in path.Split('/'))
@@ -100,7 +100,7 @@ public static class ImpactChecker
     }
 
     // datamodel/meta/<region layer>/... becomes datamodel/meta/<generic layer>/... (layers and properties matched by name)
-    private static string? GenericPath(string path, JObject newFinal, JObject oldFinal, JObject generic, JObject regionDoc)
+    internal static string? GenericPath(string path, JObject newFinal, JObject oldFinal, JObject generic, JObject regionDoc)
     {
         var parts = path.Split('/');
         if (parts.Length < 3 || parts[0] != "datamodel" || parts[1] != "meta") return path.StartsWith("datamodel/meta", StringComparison.Ordinal) ? null : path;
@@ -185,23 +185,22 @@ public static class ImpactChecker
 
     /// <summary>
     /// The region's own values that the edit makes equal to the generic's (or that the generic no longer has, for a null):
-    /// the save of the region removes them, so they are shown as a change to nothing. A whole unit only when all of it is equal.
+    /// the save of the region removes them, so they are shown as a change to nothing. A whole unit (x-as-whole) counts when
+    /// all of it equals the generic's.
     /// </summary>
     private static List<ImpactChange> Stripped(JObject doc, JObject oldFinal, JObject newFinal, JObject oldPool, JObject newPool, JObject generic)
     {
-        var before = ConfigSaver.PrunePlan(ProvenanceBuilder.Build(oldPool, doc, oldFinal)).Select(p => string.Join("/", p)).ToHashSet(StringComparer.Ordinal);
         var rows = new List<ImpactChange>();
-        var units = new HashSet<string>(StringComparer.Ordinal);
+        var wasEqual = WholeUnits.EqualToGeneric(doc, oldPool, oldFinal).ToHashSet(StringComparer.Ordinal);
+        foreach (var unit in WholeUnits.EqualToGeneric(doc, newPool, newFinal))
+            if (!wasEqual.Contains(unit))
+                rows.Add(new ImpactChange(GenericPath(unit, newFinal, oldFinal, generic, doc), unit, Text(At(doc, unit)), ""));
+
+        var before = ConfigSaver.PrunePlan(ProvenanceBuilder.Build(oldPool, doc, oldFinal)).Select(p => string.Join("/", p)).ToHashSet(StringComparer.Ordinal);
         foreach (var steps in ConfigSaver.PrunePlan(ProvenanceBuilder.Build(newPool, doc, newFinal)))
         {
             var path = string.Join("/", steps);
-            if (before.Contains(path)) continue; // was removed on a save before the edit as well
-            if (ConfigOpener.Schema?.WholeUnit(path) is { } unit)
-            {
-                var inGeneric = GenericPath(unit, newFinal, oldFinal, generic, doc);
-                if (!units.Add(unit) || inGeneric == null || !JEquality.Same(At(doc, unit), At(generic, inGeneric))) continue;
-                path = unit;
-            }
+            if (before.Contains(path) || ConfigOpener.Schema?.WholeUnit(path) != null) continue; // a unit is judged as a whole above
             rows.Add(new ImpactChange(GenericPath(path, newFinal, oldFinal, generic, doc), path, Text(At(doc, path)), ""));
         }
         return rows;
