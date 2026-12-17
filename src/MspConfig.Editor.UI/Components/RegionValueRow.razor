@@ -51,6 +51,7 @@
         <div class="menu-backdrop" @onclick="CloseMenu" @onclick:stopPropagation></div>
         <div class="menu" style="@MenuStyle" @onclick:stopPropagation>
             <button disabled="@(Value.ViewPath == null)" @onclick="GoToRegion">Go to region field</button>
+            <button disabled="@(!CanReset)" title="Remove the region's own value" @onclick="Reset">Reset to generic</button>
         </div>
     }
 </div>
@@ -88,7 +89,7 @@
     }
 
     private WorkspaceService.PendingRegionEdit? Pending =>
-        Service.PendingRegion is { } p && p.Row.RegionPath == Value.RegionPath ? p : null;
+        Service.PendingRegion is { } p && p.Row.RegionPath == Value.RegionPath && p.Row.ViewPath == Value.ViewPath ? p : null;
 
     // a region value can be changed here when it is one single value and the folder can be written
     private bool Editable =>
@@ -200,6 +201,11 @@
     private string MenuStyle => FormattableString.Invariant($"left:{_x}px;top:min({_y}px,calc(100vh - 160px))");
     private void OpenMenu(MouseEventArgs e) { _x = Math.Max(4, e.ClientX - 150); _y = e.ClientY + 6; _menu = true; }
     private void CloseMenu() => _menu = false;
+    private bool CanReset => Value.ViewPath != null && !Service.RegionBusy && Service.SelectedWorkspace?.Store.Capabilities.CanWrite == true
+        && Value.Kind is RegionValueKind.Overridden or RegionValueKind.Null;
+
+    private void Reset() { _menu = false; Service.StageRegionEdit(Value, null, Shown); }
+
     private async Task GoToRegion() { _menu = false; await OpenRegion(); }
 
     private static string ValueClass(JNode? v) => v switch { JString => "str", JNumber => "num", JBool => "bool", _ => "obj" };

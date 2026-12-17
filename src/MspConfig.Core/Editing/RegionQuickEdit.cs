@@ -16,13 +16,17 @@ public sealed record QuickEditResult(bool Ok, string Message, QuickUndo? Undo = 
 /// </summary>
 public static class RegionQuickEdit
 {
-    /// <summary>Sets the value at a view path of the region; without a value the region's own value is removed (reset).</summary>
-    public static async Task<QuickEditResult> SetAsync(ConfigSet set, string regionPath, string viewPath, JNode? value, CancellationToken ct = default)
+    /// <summary>
+    /// Sets the value at a view path of the region; without a value the region's own value is removed (reset), with
+    /// <paramref name="whole"/> also when it is an object or a list.
+    /// </summary>
+    public static async Task<QuickEditResult> SetAsync(ConfigSet set, string regionPath, string viewPath, JNode? value, CancellationToken ct = default,
+        bool whole = false)
     {
         var session = await OpenSessionAsync(set, regionPath, ct);
         if (session.Error != null) return new QuickEditResult(false, session.Error);
         var s = session.Session!;
-        var r = value == null ? s.Reset(viewPath) : s.Set(viewPath, value);
+        var r = value != null ? s.Set(viewPath, value) : whole ? s.ResetWhole(viewPath) : s.Reset(viewPath);
         if (!r.Ok) return new QuickEditResult(false, r.Error ?? "The value cannot be changed.");
         if (!s.Dirty || s.LastCommand is not { } cmd) return new QuickEditResult(true, "Nothing changed.");
         var saved = await Save(set, s, ct);

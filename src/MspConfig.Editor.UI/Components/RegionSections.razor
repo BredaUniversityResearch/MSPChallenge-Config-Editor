@@ -4,20 +4,9 @@
    A value the schema marks x-as-whole (layer_type) lists the entries of each region; an entry opens in its own column. *@
 @foreach (var region in Regions)
 {
-    <div class="region-title" title="@region.RegionPath">
-        <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(region)">@region.RegionName</span>
-        @if (_mode != Mode.Single)
-        {
-            // the badges of the fields, as one for the unit
-            var set = _overridden.Contains(region.RegionPath);
-            @if (set) { <span class="chip c-over" title="The region sets its own value for (a part of) this value">overridden</span> }
-            @if (set && Schema.Lookup(Column.Prefix)?.OverridableForced == true)
-            {
-                <span class="chip c-incorrect" title="By design a region does not override this value: change it back to the generic one">should not be overridden</span>
-            }
-        }
-        @if (MatchesSuggestion(region)) { <span class="chip c-ok" title="This is the value suggested as the generic one">matches suggestion</span> }
-    </div>
+    <RegionHeader Region="region" Overridden="@(_mode != Mode.Single && _overridden.Contains(region.RegionPath))"
+                  Forced="@(Schema.Lookup(Column.Prefix)?.OverridableForced == true)" Matches="MatchesSuggestion(region)"
+                  CanReset="@(_mode == Mode.Entries)" OnOpenRegion="OnOpenRegion" />
     @if (_mode == Mode.Entries)
     {
         @if (region.Value is JObject entries)

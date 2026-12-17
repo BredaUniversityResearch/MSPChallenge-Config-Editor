@@ -190,6 +190,16 @@ public sealed partial class EditSession
         return Run(new CommandBuilder(Document, Pool).Remove(steps, "Reset " + viewPath, viewPath));
     }
 
+    /// <summary>Removes everything the region has at this path, also an object or list (a value marked x-as-whole).</summary>
+    public EditResult ResetWhole(string viewPath)
+    {
+        if (IsGeneric) return EditResult.Fail("A generic has nothing to reset to.");
+        var steps = Steps(viewPath);
+        if (steps.Length == 0 || steps[0] == "metadata") return EditResult.Fail("The metadata is not edited here.");
+        if (KeyOp.Navigate(Document, steps) == null) return EditResult.Done; // nothing of its own
+        return Run(new CommandBuilder(Document, Pool).Remove(steps, "Reset " + viewPath, viewPath));
+    }
+
     public static bool IsAlwaysRegion(string[] steps) =>
         steps.Length == 4 && steps[0] == "datamodel" && steps[1] == "meta" && ProvenanceBuilder.AlwaysRegionLayerKeys.Contains(steps[3]);
 

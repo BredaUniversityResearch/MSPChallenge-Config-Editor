@@ -22,6 +22,18 @@ public class ListEditTests
     }
 
     [Fact]
+    public async Task Reset_whole_removes_an_object_or_list_of_the_region_and_undo_brings_it_back()
+    {
+        var (_, s) = await EditTests.Open();
+        s.Set(Deps + "/0/d", new JNumber("5"));
+        Assert.True(s.ResetWhole(Deps).Ok);
+        Assert.False(s.Document.GetObject("datamodel")!.Has("dependencies"));
+        Assert.True(s.Undo());
+        Assert.True(s.Document.GetObject("datamodel")!.Has("dependencies"));
+        Assert.False(s.ResetWhole("metadata/region").Ok);
+    }
+
+    [Fact]
     public async Task A_list_equal_to_the_generics_is_removed_again_and_undo_restores_it()
     {
         var (_, s) = await EditTests.Open();
@@ -248,6 +260,24 @@ public class ListGoldenTests
             Assert.True(s.AddField("datamodel/dependencies/0", "e").Ok);
             Assert.Equal("""[{"d":1,"e":"a"}]""", Compact(s.Document.GetObject("datamodel")!.Get("dependencies")));
             Assert.Empty(s.MissingFields("datamodel/dependencies/0"));
+        }
+        finally { ConfigOpener.Schema = old; }
+    }
+
+    [Fact]
+    public async Task Raster_size_fields_are_only_offered_for_raster_layers()
+    {
+        var old = ConfigOpener.Schema;
+        ConfigOpener.Schema = Core.Schema.FieldSchema.Parse("""
+        { "properties": { "datamodel": { "x-overridable": true, "properties": { "meta": { "type": "array",
+          "items": { "properties": { "layer_geotype": { "type": "string" }, "layer_width": { "type": "integer" } } } } } } } }
+        """);
+        try
+        {
+            var (_, s) = await EditTests.Open();
+            Assert.False(s.MissingFields("datamodel/meta/0").Contains("layer_width"));
+            Assert.True(s.Set("datamodel/meta/0/layer_geotype", new JString("raster")).Ok);
+            Assert.True(s.MissingFields("datamodel/meta/0").Contains("layer_width"));
         }
         finally { ConfigOpener.Schema = old; }
     }

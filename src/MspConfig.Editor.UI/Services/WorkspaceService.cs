@@ -70,7 +70,7 @@ public sealed class WorkspaceService
     // ---- saving one region value from the generic's "Region values" column ----
 
     /// <summary>A typed value that waits for Save or Discard (one at a time; null value = reset to the generic).</summary>
-    public sealed record PendingRegionEdit(RegionValue Row, JNode? Value, string Shown);
+    public sealed record PendingRegionEdit(RegionValue Row, JNode? Value, string Shown, bool Whole = false);
 
     public PendingRegionEdit? PendingRegion { get; private set; }
     /// <summary>What the last region save said, and the undo of it while the region file is still as we wrote it.</summary>
@@ -79,10 +79,10 @@ public sealed class WorkspaceService
     public QuickUndo? RegionUndo { get; private set; }
     public bool RegionBusy { get; private set; }
 
-    public void StageRegionEdit(RegionValue row, JNode? value, string shown)
+    public void StageRegionEdit(RegionValue row, JNode? value, string shown, bool whole = false)
     {
         if (RegionBusy) return;
-        PendingRegion = new PendingRegionEdit(row, value, shown);
+        PendingRegion = new PendingRegionEdit(row, value, shown, whole);
         Changed?.Invoke();
     }
 
@@ -96,7 +96,7 @@ public sealed class WorkspaceService
         RegionBusy = true;
         Changed?.Invoke();
         QuickEditResult r;
-        try { r = await RegionQuickEdit.SetAsync(w.Set, p.Row.RegionPath, p.Row.ViewPath!, p.Value); }
+        try { r = await RegionQuickEdit.SetAsync(w.Set, p.Row.RegionPath, p.Row.ViewPath!, p.Value, whole: p.Whole); }
         catch (Exception e) when (e is not OperationCanceledException) { r = new QuickEditResult(false, e.Message); }
         await FinishRegionWriteAsync(w, r, p.Row.RegionName);
     }

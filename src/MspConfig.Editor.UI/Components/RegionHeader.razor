@@ -1,0 +1,65 @@
+@inject WorkspaceService Service
+@* The heading of a region section in the Region values column, with the badges and the actions of the whole section. *@
+@{ var pending = Pending; }
+@if (pending != null)
+{
+    <div class="menu-backdrop" @onclick="Service.DiscardRegionEdit"></div>
+}
+<div class="region-title" title="@Region.RegionPath">
+    <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(Region)">@Region.RegionName</span>
+    @if (Overridden) { <span class="chip c-over" title="The region sets its own value for (a part of) this value">overridden</span> }
+    @if (Overridden && Forced)
+    {
+        <span class="chip c-incorrect" title="By design a region does not override this value: change it back to the generic one">should not be overridden</span>
+    }
+    @if (Matches) { <span class="chip c-ok" title="This is the value suggested as the generic one">matches suggestion</span> }
+    <button class="burger" title="Actions" @onclick="OpenMenu" @onclick:stopPropagation>&#8942;</button>
+    @if (_menu)
+    {
+        <div class="menu-backdrop" @onclick="CloseMenu" @onclick:stopPropagation></div>
+        <div class="menu" style="@MenuStyle" @onclick:stopPropagation>
+            <button disabled="@(Region.ViewPath == null)" @onclick="GoToRegion">Go to region field</button>
+            @if (CanReset)
+            {
+                <button disabled="@(!Overridden || Service.RegionBusy)" title="Remove everything the region sets here" @onclick="Reset">Reset to generic</button>
+            }
+        </div>
+    }
+</div>
+@if (pending != null)
+{
+    <div class="row-confirm">
+        <button class="btn primary" disabled="@(Service.RegionBusy)" @onclick="Service.ConfirmRegionEditAsync">@(Service.RegionBusy ? "Saving…" : "Save to " + Region.RegionName + ".json")</button>
+        <button class="btn" disabled="@(Service.RegionBusy)" @onclick="Service.DiscardRegionEdit">Discard</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RegionValue Region { get; set; } = null!;
+    /// <summary>The region sets something inside this value.</summary>
+    [Parameter] public bool Overridden { get; set; }
+    /// <summary>The schema says a region should not override this value (x-overridable-forced).</summary>
+    [Parameter] public bool Forced { get; set; }
+    [Parameter] public bool Matches { get; set; }
+    /// <summary>The section is a whole value that can be reset in one go.</summary>
+    [Parameter] public bool CanReset { get; set; }
+    [Parameter] public EventCallback<RegionValue> OnOpenRegion { get; set; }
+
+    private bool _menu;
+    private double _x, _y;
+    private string MenuStyle => FormattableString.Invariant($"left:{_x}px;top:min({_y}px,calc(100vh - 160px))");
+    private void OpenMenu(MouseEventArgs e) { _x = Math.Max(4, e.ClientX - 150); _y = e.ClientY + 6; _menu = true; }
+    private void CloseMenu() => _menu = false;
+
+    private WorkspaceService.PendingRegionEdit? Pending =>
+        Service.PendingRegion is { Whole: true } p && p.Row.RegionPath == Region.RegionPath && p.Row.ViewPath == Region.ViewPath ? p : null;
+
+    private async Task GoToRegion() { _menu = false; await OnOpenRegion.InvokeAsync(Region); }
+
+    private void Reset()
+    {
+        _menu = false;
+        if (Region.ViewPath != null && Service.SelectedWorkspace?.Store.Capabilities.CanWrite == true)
+            Service.StageRegionEdit(Region, null, "", whole: true);
+    }
+}
