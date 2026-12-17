@@ -22,10 +22,12 @@ The editor reads field hints from the config tools schema (`resources/SessionCon
 - `x-overridable: true`: by design a region may give its own value for this field (and everything below it).
 - `x-overridable-forced: true`: not by design, but regions override it in the data. The editor shows "should not be overridden"
   on such a value and allows changing or resetting it, not overriding it anew. Remove the flag once the data matches the generic.
-- `x-as-whole: true`: the value is one unit (e.g. an entry of `layer_type`, one style): the same entry means another thing in
-  another region, so its fields are never voted or compared one by one. The editor compares the regions' versions as a whole
-  (the "common value" warning with its Apply button, the sections per region in the Region values column), and the config
-  tools split command chooses the generic version as a whole. Put it on the schema of the unit itself.
+- `x-as-whole: true`: the value is one unit (today the whole `layer_type` of a layer): its keys belong together, the same key
+  means another thing in another region, so it is never voted or compared field by field. The editor compares the regions'
+  versions as a whole (the "common value" warning with its Apply button), lists the entries of each region in the Region
+  values column (an entry opens in a "Region files: <entry>" column) and shows override badges once for the unit, not per
+  field. The config tools split command chooses the generic version as a whole (the most common whole value). Put the
+  flag on the schema of the unit itself, and `x-overridable-forced` there too when regions override it.
 - A field with neither flag is not overridden by a region: in a region file the editor shows the generic value read-only.
   The nearest flag wins; a flag counts for everything below the field.
 

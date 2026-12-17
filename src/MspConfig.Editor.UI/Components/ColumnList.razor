@@ -23,7 +23,7 @@
     <div class="col-rows">
         @if (Column.Overrides is { } list)
         {
-            <RegionSections Column="Column" Overrides="Overrides" Regions="list" OnOpenRegion="OnOpenRegion" />
+            <RegionSections Column="Column" Overrides="Overrides" Regions="list" OnOpenRegion="OnOpenRegion" OnOpenEntry="OnOpenEntry" />
         }
         else if (Visible.Count > 150)
         {
@@ -74,6 +74,7 @@
     [Parameter] public EventCallback<ViewNode> OnSelect { get; set; }
     [Parameter] public EventCallback<ViewNode> OnShowRegions { get; set; }
     [Parameter] public EventCallback<RegionValue> OnOpenRegion { get; set; }
+    [Parameter] public EventCallback<(RegionValue Region, string Key)> OnOpenEntry { get; set; }
 
     private List<ViewNode> Visible = new();
     private List<ViewNode> Scriban = new();

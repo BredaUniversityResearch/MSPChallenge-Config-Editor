@@ -47,6 +47,18 @@ public sealed class OverrideIndex
     public IReadOnlyList<RegionValue> At(string path) =>
         _at.TryGetValue(path, out var l) ? l : Array.Empty<RegionValue>();
 
+    /// <summary>The files of the regions that override (or switch off) something at this path or anywhere below it.</summary>
+    public IReadOnlySet<string> OverriddenRegions(string path)
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        var below = path + "/";
+        foreach (var (key, values) in _at)
+            if (key == path || key.StartsWith(below, StringComparison.Ordinal))
+                foreach (var v in values)
+                    if (v.Kind is RegionValueKind.Overridden or RegionValueKind.Null) set.Add(v.RegionPath);
+        return set;
+    }
+
     /// <summary>Real overrides (not redundant ones) at this path or anywhere below it.</summary>
     public int CountBelow(string path) => _below.GetValueOrDefault(path);
 

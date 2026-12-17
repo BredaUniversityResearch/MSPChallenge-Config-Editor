@@ -1,53 +1,86 @@
 @inject WorkspaceService Service
 @inject SchemaService Schema
-@* The "Region values" column: one section per region with its value(s), each editable like any region value. *@
+@* The "Region values" column: one section per region with its value(s), each editable like any region value.
+   A value the schema marks x-as-whole (layer_type) lists the entries of each region; an entry opens in its own column. *@
 @foreach (var region in Regions)
 {
     <div class="region-title" title="@region.RegionPath">
         <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(region)">@region.RegionName</span>
-        @if (ColumnState.IsWhole(Column.Prefix))
+        @if (_mode != Mode.Single)
         {
             // the badges of the fields, as one for the unit
-            var set = FieldValues(region).Any(f => f.Value.Kind is RegionValueKind.Overridden or RegionValueKind.Null);
-            @if (set) { <span class="chip c-over" title="The region sets its own value for (some fields of) this entry">overridden</span> }
+            var set = _overridden.Contains(region.RegionPath);
+            @if (set) { <span class="chip c-over" title="The region sets its own value for (a part of) this value">overridden</span> }
             @if (set && Schema.Lookup(Column.Prefix)?.OverridableForced == true)
             {
-                <span class="chip c-incorrect" title="By design a region does not override this entry: change the values back to the generic ones">should not be overridden</span>
+                <span class="chip c-incorrect" title="By design a region does not override this value: change it back to the generic one">should not be overridden</span>
             }
         }
         @if (MatchesSuggestion(region)) { <span class="chip c-ok" title="This is the value suggested as the generic one">matches suggestion</span> }
     </div>
-    string? lastSection = null;
-    @foreach (var f in FieldValues(region))
+    @if (_mode == Mode.Entries)
     {
-        @if (f.Section != null && f.Section != lastSection) { <div class="group-title">@f.Section</div> }
-        lastSection = f.Section;
-        <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@f.Path" InWhole="@(f.Path != Column.Prefix && ColumnState.IsWhole(Column.Prefix))" OnOpenRegion="OnOpenRegion" />
+        @if (region.Value is JObject entries)
+        {
+            @foreach (var key in entries.Keys)
+            {
+                var entry = key;
+                <div class="row nav @(Column.Selected == region.RegionPath + "|" + entry ? "selected" : "")" @onclick="() => OnOpenEntry.InvokeAsync((region, entry))">
+                    <span class="cap">@ColumnState.EntryLabel(Column.Prefix, entry, entries.Get(entry))</span>
+                    <span class="arrow">›</span>
+                </div>
+            }
+        }
+    }
+    else
+    {
+        string? lastSection = null;
+        @foreach (var f in FieldValues(region))
+        {
+            @if (f.Section != null && f.Section != lastSection) { <div class="group-title">@f.Section</div> }
+            lastSection = f.Section;
+            <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@f.Path" InWhole="@(_mode == Mode.Fields)" OnOpenRegion="OnOpenRegion" />
+        }
     }
 }
 
 @code {
+    // Entries: the unit itself (its entries are listed); Fields: inside the unit (an entry: one row per field); Single: any other value
+    private enum Mode { Single, Entries, Fields }
+
     [Parameter, EditorRequired] public ColumnState.Column Column { get; set; } = null!;
     [Parameter] public OverrideIndex? Overrides { get; set; }
     /// <summary>The value of every region at the column's path.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<RegionValue> Regions { get; set; } = null!;
     [Parameter] public EventCallback<RegionValue> OnOpenRegion { get; set; }
+    /// <summary>An entry of a region was picked (in the Entries mode).</summary>
+    [Parameter] public EventCallback<(RegionValue Region, string Key)> OnOpenEntry { get; set; }
 
     private ColumnState.Column? _fieldsFor;
+    private Mode _mode;
+    private IReadOnlySet<string> _overridden = new HashSet<string>();
     private Dictionary<string, List<(string Key, string Path, RegionValue Value, string? Section)>> _fields = new();
     private string LastKey => Column.Prefix[(Column.Prefix.LastIndexOf('/') + 1)..];
 
-    // what a region section holds: a value marked x-as-whole (a layer_type style) one row per field, anything else the one value
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_fieldsFor, Column)) return;
+        _fieldsFor = Column;
+        _fields = new();
+        _mode = ColumnState.IsWhole(Column.Prefix) ? Mode.Entries : ColumnState.InWhole(Column.Prefix) ? Mode.Fields : Mode.Single;
+        _overridden = _mode != Mode.Single && Overrides != null ? Overrides.OverriddenRegions(Column.Prefix) : new HashSet<string>();
+    }
+
+    // what a region section holds in the Fields mode one row per field, in the Single mode the one value
     private List<(string Key, string Path, RegionValue Value, string? Section)> FieldValues(RegionValue region)
     {
-        if (!ReferenceEquals(_fieldsFor, Column)) { _fieldsFor = Column; _fields = new(); }
         if (_fields.TryGetValue(region.RegionPath, out var cached)) return cached;
         var list = new List<(string, string, RegionValue, string?)>();
-        if (ColumnState.IsWhole(Column.Prefix) && Overrides != null && region.Value is JObject style)
+        if (_mode == Mode.Fields && Overrides != null && region.Value is JObject entry)
         {
             // in the order and the sections of the schema, like the fields column of the generic
-            foreach (var (key, section) in Schema.Layout(Column.Prefix, style.Keys.ToList()))
-                if (style.Has(key) && Overrides.ValuesAt(Column.Prefix + "/" + key).FirstOrDefault(v => v.RegionPath == region.RegionPath) is { } v)
+            foreach (var (key, section) in Schema.Layout(Column.Prefix, entry.Keys.ToList()))
+                if (entry.Has(key) && Overrides.ValuesAt(Column.Prefix + "/" + key).FirstOrDefault(v => v.RegionPath == region.RegionPath) is { } v)
                     list.Add((key, Column.Prefix + "/" + key, v, section));
         }
         else list.Add((LastKey, Column.Prefix, region, null));

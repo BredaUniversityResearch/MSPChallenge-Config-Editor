@@ -1,5 +1,6 @@
 using MspConfig.Core.Documents;
 using MspConfig.Core.Merge;
+using MspConfig.Core.Json;
 
 namespace MspConfig.Editor.UI.Services;
 
@@ -64,11 +65,41 @@ public sealed class ColumnState
             // a style is compared between the regions as a whole: its region values open next to its fields
             if (Overrides != null && IsWhole(path) && Overrides.CountBelow(path) > 0)
                 Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
+            // an entry inside such a unit: the regions' versions of the entry next to its fields
+            else if (Overrides != null && InWhole(path) && Overrides.CountBelow(path) > 0)
+                Columns.Add(new Column("Region files: " + ViewTree.Caption(row, Schema?.Lookup(col.Prefix)?.ItemLabel), path,
+                    Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
         }
         else if (!InWhole(path) && Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true) Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
     }
 
     /// <summary>A value the schema marks "x-as-whole" (a layer_type style): compared between the regions as one unit.</summary>
+    private static MspConfig.Core.Schema.FieldSchema? Schema => MspConfig.Core.Documents.ConfigOpener.Schema;
+
+    /// <summary>
+    /// Opens the entry of one region (a key of a value marked "x-as-whole") in a column to the right of the column
+    /// that lists the entries of every region.
+    /// </summary>
+    public void ShowRegionEntry(int column, RegionValue region, string key)
+    {
+        if (column < 0 || column >= Columns.Count || Overrides == null) return;
+        var col = Columns[column];
+        var entryPath = col.Prefix + "/" + key;
+        var entry = Overrides.ValuesAt(entryPath).FirstOrDefault(v => v.RegionPath == region.RegionPath);
+        if (entry == null) return;
+        Columns.RemoveRange(column + 1, Columns.Count - column - 1);
+        col.Selected = region.RegionPath + "|" + key;
+        Columns.Add(new Column("Region files: " + EntryLabel(col.Prefix, key, entry.Value), entryPath, Array.Empty<ViewNode>(), new[] { entry }));
+    }
+
+    /// <summary>"0  Ferry": the key and the label field the schema names for the entries (x-ui-item-label).</summary>
+    public static string EntryLabel(string prefix, string key, JNode? value)
+    {
+        var field = Schema?.Lookup(prefix)?.ItemLabel;
+        var name = field != null && value is JObject o && o.Get(field) is JString s ? s.Value : null;
+        return name == null ? key : key + "  " + name;
+    }
+
     /// <summary>The path is a value marked "x-as-whole" or lies inside one: its fields get no override badges.</summary>
     public static bool InWhole(string path) => MspConfig.Core.Documents.ConfigOpener.Schema?.WholeUnit(path) != null;
 

@@ -344,6 +344,8 @@ public class OverrideIndexTests
         Assert.Equal("datamodel/meta/0/layer_type/0", c.Path);
         Assert.Equal(2, c.Count);
         Assert.Equal("lineColor, lineWidth", c.Detail);
+        Assert.Equal(new[] { "r1.json", "r2.json" }, idx.OverriddenRegions("datamodel/meta/0/layer_type").OrderBy(x => x).ToArray());
+        Assert.Empty(idx.OverriddenRegions("datamodel/meta/0/layer_short"));
     }
 
     [Fact]

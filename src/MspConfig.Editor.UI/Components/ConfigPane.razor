@@ -105,7 +105,7 @@
                 <ColumnList Column="cols.Columns[index]" ShowLabels="cur.ShowLabels" GenericName="@cur.Chain.LastOrDefault()"
                             HideGeneric="_hideGeneric" Folded="folded.Contains(index)" Pinned="_pinned == index" IsLast="index == cols.Columns.Count - 1"
                             CanFold="index < cols.Columns.Count - 1" OnFold="() => Fold(index)" OnTogglePin="() => TogglePin(index)" Overrides="cols.Overrides"
-                            OnSelect="row => Select(index, row)" OnShowRegions="row => ShowRegions(index, row)" OnOpenRegion="OpenRegion" />
+                            OnSelect="row => Select(index, row)" OnShowRegions="row => ShowRegions(index, row)" OnOpenRegion="OpenRegion" OnOpenEntry="e => OpenEntry(index, e.Region, e.Key)" />
             }
         </div>
         <PathBar />
@@ -211,6 +211,13 @@
         if (value.ViewPath == null || ws?.Set.Find(value.RegionPath) is not { } entry) return;
         _overlay = null;
         Service.SelectAt(ws, entry, value.ViewPath);
+    }
+
+    private void OpenEntry(int column, RegionValue region, string key)
+    {
+        _pinned = null;
+        Service.Columns?.ShowRegionEntry(column, region, key);
+        Service.NotifyChanged();
     }
 
     private void ShowRegions(int column, ViewNode row)
