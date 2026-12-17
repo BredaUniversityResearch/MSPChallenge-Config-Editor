@@ -68,30 +68,50 @@ public sealed class OverrideIndex
     }
 
     /// <summary>
-    /// A value that more regions set than the generic's own value: the generic could take it instead.
-    /// Count regions set Value, GenericCount keep the generic's value, Total have the field.
+    /// A value that more regions have than the generic: the generic could take it instead.
+    /// Count regions have Value, GenericCount have the generic's value, Total have the field.
     /// </summary>
     public sealed record CommonValue(string Path, JNode Value, int Count, int GenericCount, int Total);
 
     /// <summary>
-    /// The paths where one overriding value (at least 2 regions) is held by more regions than the generic's value.
-    /// A tie gives no suggestion, nor does switching a value off (null).
+    /// The overridden paths where one other value (held by at least 2 regions) is held by more regions than the
+    /// value of <paramref name="genericDoc"/> (the open document, so also with unsaved changes). The values are the
+    /// ones the regions have now. A tie gives no suggestion, nor does switching a value off (null).
     /// </summary>
-    public IReadOnlyList<CommonValue> CommonValues()
+    public IReadOnlyList<CommonValue> CommonValues(JObject genericDoc)
     {
         var found = new List<CommonValue>();
         foreach (var path in _at.Keys.OrderBy(k => k, StringComparer.Ordinal))
         {
+            var mine = Navigate(genericDoc, path);
+            if (mine == null) continue;
+            var own = JsonWriter.Compact(mine);
             var values = ValuesAt(path);
-            var generic = values.Count(v => v.Kind == RegionValueKind.Inherited);
-            var best = values.Where(v => v.Kind == RegionValueKind.Overridden && v.Value != null)
-                .GroupBy(v => JsonWriter.Compact(v.Value!))
+            var generic = values.Count(v => v.Value != null && JsonWriter.Compact(v.Value) == own);
+            var best = values.Where(v => v.Value != null && v.Kind != RegionValueKind.Null)
+                .GroupBy(v => JsonWriter.Compact(v.Value!)).Where(g => g.Key != own)
                 .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
                 .FirstOrDefault();
             if (best == null || best.Count() < 2 || best.Count() <= generic) continue;
             found.Add(new CommonValue(path, best.First().Value!, best.Count(), generic, values.Count));
         }
         return found;
+    }
+
+    private static JNode? Navigate(JNode root, string path)
+    {
+        JNode? cur = root;
+        foreach (var part in path.Split('/'))
+        {
+            cur = cur switch
+            {
+                JObject o => o.Get(part),
+                JArray a when int.TryParse(part, out var n) && n >= 0 && n < a.Count => a.Items[n],
+                _ => null,
+            };
+            if (cur == null) return null;
+        }
+        return cur;
     }
 
     /// <summary>The value of a generic path in the final config of a region (layers and info properties are translated).</summary>

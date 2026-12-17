@@ -164,6 +164,14 @@ public sealed class WorkspaceService
     }
 
     /// <summary>Checks the regions again after the user has stopped editing a generic for a moment.</summary>
+    /// <summary>The common-value warnings for the open document (also with unsaved changes), from the last region check.</summary>
+    private void RefreshCommonIssues()
+    {
+        if (Current is not { Entry.Kind: ConfigKind.Generic } cur || cur.Entry.IsTemplate) return;
+        if (SelectedWorkspace is not { } w || !w.OverrideCache.TryGetValue(cur.Entry.Path, out var index)) return;
+        AddCommonValueIssues(cur, index, Edit?.Document ?? cur.Document);
+    }
+
     private void ScheduleImpact()
     {
         if (Edit is not { IsGeneric: true, Dirty: true }) return;
@@ -177,6 +185,7 @@ public sealed class WorkspaceService
         try { await Task.Delay(1500, ct); }
         catch (TaskCanceledException) { return; }
         ImpactPending = false;
+        RefreshCommonIssues(); // one check: the impact and the common values
         EnsureImpact();
         Changed?.Invoke();
     }
@@ -422,6 +431,7 @@ public sealed class WorkspaceService
     {
         ResetImpact();
         ScheduleImpact();
+        if (Edit is not { Dirty: true }) RefreshCommonIssues();
         if (Edit != null) Columns?.Rebind(Edit.Opened);
         Changed?.Invoke();
     }
@@ -458,15 +468,15 @@ public sealed class WorkspaceService
     }
 
     /// <summary>A warning for each value that most regions set differently from the generic.</summary>
-    private static void AddCommonValueIssues(OpenedConfig opened, OverrideIndex index)
+    private static void AddCommonValueIssues(OpenedConfig opened, OverrideIndex index, JObject doc)
     {
         opened.Issues.RemoveAll(i => i.Code == "common_override");
-        foreach (var c in index.CommonValues())
+        foreach (var c in index.CommonValues(doc))
         {
             var text = JsonWriter.Compact(c.Value);
             if (text.Length > 60) text = text[..57] + "...";
             opened.Issues.Add(new Issue(IssueSeverity.Warning, "common_override", c.Path,
-                $"{c.Count} of {c.Total} regions set {text}, {c.GenericCount} keep the generic value: consider making it the generic value."));
+                $"{c.Count} of {c.Total} regions have {text}, {c.GenericCount} have the generic value: consider making it the generic value."));
         }
     }
 
@@ -489,7 +499,7 @@ public sealed class WorkspaceService
             if (task.IsCompleted) w.OverrideBuilds.Remove(path); // finished synchronously (no regions)
             var index = await task;
             if (version != _openVersion) return;
-            AddCommonValueIssues(opened, index);
+            AddCommonValueIssues(opened, index, Edit?.Document ?? opened.Document);
             Columns?.SetOverrides(index);
         }
         catch (Exception e) when (e is not OperationCanceledException)

@@ -282,7 +282,7 @@ public class OverrideIndexTests
         await set.ScanAsync();
         await set.ClassifyAllAsync();
         var idx = await OverrideIndex.BuildAsync(set, set.Find("gen.json")!, P(Generic));
-        var c = idx.CommonValues().Single(x => x.Path == "datamodel/meta/0/layer_short");
+        var c = idx.CommonValues(P(Generic)).Single(x => x.Path == "datamodel/meta/0/layer_short");
         Assert.Equal(2, c.Count);
         Assert.Equal(1, c.GenericCount);
         Assert.Equal(3, c.Total);
@@ -297,6 +297,27 @@ public class OverrideIndexTests
         await set.ScanAsync();
         await set.ClassifyAllAsync();
         var idx = await OverrideIndex.BuildAsync(set, set.Find("gen.json")!, P(Generic));
-        Assert.Empty(idx.CommonValues());
+        Assert.Empty(idx.CommonValues(P(Generic)));
+    }
+
+    private static JObject Layer(JObject doc) => (JObject)doc.GetObject("datamodel")!.GetArray("meta")!.Items[0];
+
+    [Fact]
+    public async Task An_unsaved_generic_value_is_compared_with_what_the_regions_have_now()
+    {
+        var store = new MemoryConfigStore().Add("gen.json", Generic).Add("r1.json", Reg("r1", "A_1", "x"))
+            .Add("r2.json", Reg("r2", "A_2", "x")).Add("r3.json", Reg("r3", "A_3", null));
+        var set = new ConfigSet(store);
+        await set.ScanAsync();
+        await set.ClassifyAllAsync();
+        var idx = await OverrideIndex.BuildAsync(set, set.Find("gen.json")!, P(Generic));
+        var edited = P(Generic);
+        Layer(edited).Set("layer_short", new JString("z"));
+        var c = idx.CommonValues(edited).Single(x => x.Path == "datamodel/meta/0/layer_short");
+        Assert.Equal(2, c.Count);
+        Assert.Equal(0, c.GenericCount);
+        // the regions' own value is not a suggestion
+        Layer(edited).Set("layer_short", new JString("x"));
+        Assert.Empty(idx.CommonValues(edited));
     }
 }

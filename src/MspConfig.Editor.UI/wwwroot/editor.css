@@ -184,3 +184,4 @@ tr.error .sev { background: var(--b-fde6e6); color: var(--t-a31515); } tr.warnin
 /* why a config is read only */
 .info-bar { padding: 5px 10px; font-size: 12px; color: var(--t-5a4a14); background: var(--b-fff8e0); border-bottom: 1px solid var(--b-ecd9a0); }
 .menu-note { max-width: 300px; padding: 8px 12px; font-size: 12px; color: var(--t-5a4a14); background: var(--b-fff8e0); }
+.impact .save-list { max-height: none; overflow: visible; }
