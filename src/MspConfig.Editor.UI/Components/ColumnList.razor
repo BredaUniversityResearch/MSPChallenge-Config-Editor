@@ -40,7 +40,7 @@
                     </div>
                     @foreach (var f in FieldValues(o))
                     {
-                        <RegionValueRow Value="f.Value" Label="@f.Key" GenericPath="@(Column.Prefix + "/" + f.Key)" OnOpenRegion="OnOpenRegion" />
+                        <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@(Column.Prefix + "/" + f.Key)" OnOpenRegion="OnOpenRegion" />
                     }
                 }
             }

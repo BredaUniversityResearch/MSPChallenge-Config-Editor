@@ -7,7 +7,7 @@
     <div class="menu-backdrop" @onclick="Service.DiscardRegionEdit"></div>
 }
 <div class="row @(pending != null ? "pending-row" : "") @(Linked ? "nav" : "")" title="@Value.RegionPath">
-    <span class="cap link" title="Open @Value.RegionPath at this value" @onclick="OpenRegion">@(Label ?? Value.RegionName)</span>
+    <span class="cap link" title="Open @Value.RegionPath at this value" @onclick="OpenRegion">@(RowLabel ?? Value.RegionName)</span>
     @if (Value.Kind == RegionValueKind.Overridden) { <span class="chip c-over" title="The region sets its own value">overridden</span> }
     else if (Value.Kind == RegionValueKind.Null) { <span class="chip c-none" title="The region switches the generic value off">none</span> }
     @if (_field?.OverridableForced == true && Value.Kind is RegionValueKind.Overridden or RegionValueKind.Null)
@@ -62,7 +62,7 @@
     /// <summary>The path of the generic field the column lists (what the schema knows is looked up with it).</summary>
     [Parameter] public string GenericPath { get; set; } = "";
     /// <summary>Shown instead of the region name (a field name, when the rows are grouped under a region).</summary>
-    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? RowLabel { get; set; }
     [Parameter] public EventCallback<RegionValue> OnOpenRegion { get; set; }
 
     private enum Ctl { Text, Bool, Select, Flag }
