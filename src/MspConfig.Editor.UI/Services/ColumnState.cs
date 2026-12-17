@@ -65,10 +65,13 @@ public sealed class ColumnState
             if (Overrides != null && IsWhole(path) && Overrides.CountBelow(path) > 0)
                 Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
         }
-        else if (Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true) Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
+        else if (!InWhole(path) && Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true) Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
     }
 
     /// <summary>A value the schema marks "x-as-whole" (a layer_type style): compared between the regions as one unit.</summary>
+    /// <summary>The path is a value marked "x-as-whole" or lies inside one: its fields get no override badges.</summary>
+    public static bool InWhole(string path) => MspConfig.Core.Documents.ConfigOpener.Schema?.WholeUnit(path) != null;
+
     public static bool IsWhole(string path) => MspConfig.Core.Documents.ConfigOpener.Schema?.IsWhole(path) == true;
 
     /// <summary>Shows the region values of a row that regions override as a whole (an object or list) instead of its content.</summary>

@@ -1965,6 +1965,7 @@
                   "[0-9]+": {
                     "type": "object",
                     "x-as-whole": true,
+                    "x-overridable-forced": true,
                     "x-ui-sections": ["Polygon Visuals", "Inner Glow", "Line Visuals", "Point Visuals", "Additional Information", "EwE information"],
                     "properties": {
                       "displayName": {
@@ -2155,7 +2156,6 @@
                     ]
                   }
                 },
-                "x-overridable-forced": true,
                 "x-ui-section": "Editing Types",
                 "x-ui-after": "layer_property_as_type",
                 "x-ui-item-label": "displayName"

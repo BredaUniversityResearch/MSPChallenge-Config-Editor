@@ -109,10 +109,10 @@
         o.ViewPath != null && o.Kind == RegionValueKind.Overridden && o.Value is JObject { Count: > 0 } or JArray { Count: > 0 };
 
     private bool HasOwn(ViewNode row) =>
-        Overrides?.At(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true
+        !ColumnState.InWhole(Column.Prefix) && Overrides?.At(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true
         || (Overrides != null && ColumnState.IsWhole(Column.Prefix + "/" + row.Key) && Overrides.CountBelow(Column.Prefix + "/" + row.Key) > 0);
 
-    private int CountFor(ViewNode row) => Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
+    private int CountFor(ViewNode row) => ColumnState.InWhole(Column.Prefix) ? 0 : Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
 
     private Dictionary<string, string?> _sections = new();
 

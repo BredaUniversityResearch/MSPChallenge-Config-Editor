@@ -5,6 +5,16 @@
 {
     <div class="region-title" title="@region.RegionPath">
         <span class="cap link" @onclick="() => OnOpenRegion.InvokeAsync(region)">@region.RegionName</span>
+        @if (ColumnState.IsWhole(Column.Prefix))
+        {
+            // the badges of the fields, as one for the unit
+            var set = FieldValues(region).Any(f => f.Value.Kind is RegionValueKind.Overridden or RegionValueKind.Null);
+            @if (set) { <span class="chip c-over" title="The region sets its own value for (some fields of) this entry">overridden</span> }
+            @if (set && Schema.Lookup(Column.Prefix)?.OverridableForced == true)
+            {
+                <span class="chip c-incorrect" title="By design a region does not override this entry: change the values back to the generic ones">should not be overridden</span>
+            }
+        }
         @if (MatchesSuggestion(region)) { <span class="chip c-ok" title="This is the value suggested as the generic one">matches suggestion</span> }
     </div>
     string? lastSection = null;
@@ -12,7 +22,7 @@
     {
         @if (f.Section != null && f.Section != lastSection) { <div class="group-title">@f.Section</div> }
         lastSection = f.Section;
-        <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@f.Path" OnOpenRegion="OnOpenRegion" />
+        <RegionValueRow Value="f.Value" RowLabel="@f.Key" GenericPath="@f.Path" InWhole="@(f.Path != Column.Prefix && ColumnState.IsWhole(Column.Prefix))" OnOpenRegion="OnOpenRegion" />
     }
 }
 
