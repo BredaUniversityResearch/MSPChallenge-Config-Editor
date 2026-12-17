@@ -69,6 +69,26 @@ public sealed class FieldSchema
         return Describe(node!) with { Overridable = overridable, OverridableForced = forced };
     }
 
+    /// <summary>
+    /// The outermost value on a path that the schema marks as one unit ("x-as-whole": regions' versions of it are compared
+    /// and suggested as a whole, never field by field), as a path; null when no value on the path is marked.
+    /// </summary>
+    public string? WholeUnit(string path)
+    {
+        var steps = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var node = Resolve(_root);
+        for (var i = 0; i < steps.Length; i++)
+        {
+            node = node == null ? null : Resolve(Step(node, steps[i]));
+            if (node == null) return null;
+            if (node.Get("x-as-whole") is JBool { Value: true }) return string.Join("/", steps[..(i + 1)]);
+        }
+        return null;
+    }
+
+    /// <summary>True when the value at this path is itself the marked unit (not something inside it).</summary>
+    public bool IsWhole(string path) => WholeUnit(path) is { } unit && unit == string.Join("/", path.Split('/', StringSplitOptions.RemoveEmptyEntries));
+
 
     /// <summary>
     /// The display order and sections of the keys of the object at <paramref name="parentPath"/>. Order comes from

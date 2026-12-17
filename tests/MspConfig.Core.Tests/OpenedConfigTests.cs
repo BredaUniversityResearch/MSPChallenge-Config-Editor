@@ -334,7 +334,13 @@ public class OverrideIndexTests
         await set.ScanAsync();
         await set.ClassifyAllAsync();
         var idx = await OverrideIndex.BuildAsync(set, set.Find("gen.json")!, P(gen));
-        var c = idx.CommonValues(P(gen)).Single();
+        // without the schema flag the entry is compared field by field; with it, as a whole
+        Assert.DoesNotContain(idx.CommonValues(P(gen)), x => x.Path == "datamodel/meta/0/layer_type/0");
+        var schema = MspConfig.Core.Schema.FieldSchema.Parse("""
+            {"type":"object","properties":{"datamodel":{"type":"object","properties":{"meta":{"type":"array","items":{"type":"object","properties":{
+              "layer_type":{"type":"object","patternProperties":{"[0-9]+":{"type":"object","x-as-whole":true}}}}}}}}}}
+            """);
+        var c = idx.CommonValues(P(gen), schema).Single();
         Assert.Equal("datamodel/meta/0/layer_type/0", c.Path);
         Assert.Equal(2, c.Count);
         Assert.Equal("lineColor, lineWidth", c.Detail);

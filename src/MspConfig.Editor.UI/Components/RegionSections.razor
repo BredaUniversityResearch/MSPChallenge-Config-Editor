@@ -27,13 +27,13 @@
     private Dictionary<string, List<(string Key, string Path, RegionValue Value, string? Section)>> _fields = new();
     private string LastKey => Column.Prefix[(Column.Prefix.LastIndexOf('/') + 1)..];
 
-    // what a region section holds: a style entry (layer_type/N) one row per field, anything else the one value
+    // what a region section holds: a value marked x-as-whole (a layer_type style) one row per field, anything else the one value
     private List<(string Key, string Path, RegionValue Value, string? Section)> FieldValues(RegionValue region)
     {
         if (!ReferenceEquals(_fieldsFor, Column)) { _fieldsFor = Column; _fields = new(); }
         if (_fields.TryGetValue(region.RegionPath, out var cached)) return cached;
         var list = new List<(string, string, RegionValue, string?)>();
-        if (ColumnState.IsStyle(Column.Prefix) && Overrides != null && region.Value is JObject style)
+        if (ColumnState.IsWhole(Column.Prefix) && Overrides != null && region.Value is JObject style)
         {
             // in the order and the sections of the schema, like the fields column of the generic
             foreach (var (key, section) in Schema.Layout(Column.Prefix, style.Keys.ToList()))

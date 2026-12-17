@@ -1964,6 +1964,7 @@
                 "patternProperties": {
                   "[0-9]+": {
                     "type": "object",
+                    "x-as-whole": true,
                     "x-ui-sections": ["Polygon Visuals", "Inner Glow", "Line Visuals", "Point Visuals", "Additional Information", "EwE information"],
                     "properties": {
                       "displayName": {

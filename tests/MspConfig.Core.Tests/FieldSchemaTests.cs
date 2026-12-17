@@ -160,4 +160,20 @@ public class FieldSchemaTests
         Assert.Equal("n", s.Lookup("o")!.ItemLabel);
         Assert.Equal(new[] { "id", "name", "a", "z" }, s.Layout("o/0", new[] { "z", "a", "name", "id" }).Select(x => x.Key));
     }
+
+    [Fact]
+    public void A_value_marked_as_whole_is_the_unit_of_every_path_below_it()
+    {
+        var s = FieldSchema.Parse("""
+            {"type":"object","properties":{"datamodel":{"type":"object","properties":{"meta":{"type":"array","items":{"type":"object","properties":{
+              "layer_type":{"type":"object","patternProperties":{"[0-9]+":{"type":"object","x-as-whole":true,"properties":{"lineColor":{"type":"string"}}}}},
+              "layer_short":{"type":"string"}}}}}}}}
+            """);
+        Assert.Equal("datamodel/meta/3/layer_type/0", s.WholeUnit("datamodel/meta/3/layer_type/0"));
+        Assert.Equal("datamodel/meta/3/layer_type/0", s.WholeUnit("datamodel/meta/3/layer_type/0/lineColor"));
+        Assert.True(s.IsWhole("datamodel/meta/3/layer_type/0"));
+        Assert.False(s.IsWhole("datamodel/meta/3/layer_type/0/lineColor"));
+        Assert.Null(s.WholeUnit("datamodel/meta/3/layer_type"));
+        Assert.Null(s.WholeUnit("datamodel/meta/3/layer_short"));
+    }
 }

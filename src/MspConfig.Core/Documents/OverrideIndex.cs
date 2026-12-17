@@ -78,11 +78,11 @@ public sealed class OverrideIndex
     /// value of <paramref name="genericDoc"/> (the open document, so also with unsaved changes). The values are the
     /// ones the regions have now. A tie gives no suggestion, nor does switching a value off (null).
     /// </summary>
-    public IReadOnlyList<CommonValue> CommonValues(JObject genericDoc)
+    public IReadOnlyList<CommonValue> CommonValues(JObject genericDoc, Schema.FieldSchema? schema = null)
     {
         var found = new List<CommonValue>();
-        // an entry of layer_type is one style: it is compared as a whole, not field by field
-        foreach (var path in _at.Keys.Select(UnitOf).Distinct().OrderBy(k => k, StringComparer.Ordinal))
+        // a value the schema marks "x-as-whole" (a layer_type style) is compared as a whole, not field by field
+        foreach (var path in _at.Keys.Select(k => schema?.WholeUnit(k) ?? k).Distinct().OrderBy(k => k, StringComparer.Ordinal))
         {
             var mine = Navigate(genericDoc, path);
             if (mine == null) continue;
@@ -102,11 +102,6 @@ public sealed class OverrideIndex
         }
         return found;
     }
-
-    private static readonly System.Text.RegularExpressions.Regex Unit = new(@"^datamodel/meta/\d+/layer_type/\d+(?=/|$)");
-
-    /// <summary>The path that is compared as a whole: an entry of layer_type, else the path itself.</summary>
-    private static string UnitOf(string path) => Unit.Match(path) is { Success: true } m ? m.Value : path;
 
     private static JNode? Navigate(JNode root, string path)
     {

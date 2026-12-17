@@ -483,12 +483,12 @@ public sealed class WorkspaceService
     private static void AddCommonValueIssues(OpenedConfig opened, OverrideIndex index, JObject doc)
     {
         opened.Issues.RemoveAll(i => i.Code == "common_override");
-        foreach (var c in index.CommonValues(doc))
+        foreach (var c in index.CommonValues(doc, ConfigOpener.Schema))
         {
             // only a single value or a style: not a whole section or a list (regions add to those), nor a layer name
             // (every region has its own layers)
-            var isStyle = System.Text.RegularExpressions.Regex.IsMatch(c.Path, @"/layer_type/\d+$");
-            if (!isStyle && c.Value is JObject or JArray) continue;
+            var isWhole = ConfigOpener.Schema?.IsWhole(c.Path) == true;
+            if (!isWhole && c.Value is JObject or JArray) continue;
             if (ConfigOpener.Schema?.Lookup(c.Path) is { Reference: not null }) continue;
             string what;
             if (c.Detail != null) what = $"the same values here ({c.Detail})";

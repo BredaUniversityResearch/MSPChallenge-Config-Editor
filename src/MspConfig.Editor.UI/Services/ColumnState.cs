@@ -62,14 +62,14 @@ public sealed class ColumnState
         {
             Columns.Add(new Column(row.Key, path, ViewTree.Rows(row)));
             // a style is compared between the regions as a whole: its region values open next to its fields
-            if (Overrides != null && IsStyle(path) && Overrides.CountBelow(path) > 0)
+            if (Overrides != null && IsWhole(path) && Overrides.CountBelow(path) > 0)
                 Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
         }
         else if (Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true) Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides.ValuesAt(path)));
     }
 
-    /// <summary>A layer_type entry: compared between the regions as a whole style.</summary>
-    public static bool IsStyle(string path) => System.Text.RegularExpressions.Regex.IsMatch(path, @"/layer_type/\d+$");
+    /// <summary>A value the schema marks "x-as-whole" (a layer_type style): compared between the regions as one unit.</summary>
+    public static bool IsWhole(string path) => MspConfig.Core.Documents.ConfigOpener.Schema?.IsWhole(path) == true;
 
     /// <summary>Shows the region values of a row that regions override as a whole (an object or list) instead of its content.</summary>
     public void ShowRegionValues(int column, ViewNode row)
@@ -77,8 +77,8 @@ public sealed class ColumnState
         if (column < 0 || column >= Columns.Count) return;
         var col = Columns[column];
         var path = PathOf(col, row);
-        var wholeStyle = Overrides != null && IsStyle(path) && Overrides.CountBelow(path) > 0;
-        if (!wholeStyle && Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) != true) return;
+        var whole = Overrides != null && IsWhole(path) && Overrides.CountBelow(path) > 0;
+        if (!whole && Overrides?.At(path).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) != true) return;
         Columns.RemoveRange(column + 1, Columns.Count - column - 1);
         col.Selected = row.Key;
         Columns.Add(new Column("Region values", path, Array.Empty<ViewNode>(), Overrides!.ValuesAt(path)));

@@ -110,7 +110,7 @@
 
     private bool HasOwn(ViewNode row) =>
         Overrides?.At(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key).Any(o => o.Kind is RegionValueKind.Overridden or RegionValueKind.Null) == true
-        || (Overrides != null && ColumnState.IsStyle(Column.Prefix + "/" + row.Key) && Overrides.CountBelow(Column.Prefix + "/" + row.Key) > 0);
+        || (Overrides != null && ColumnState.IsWhole(Column.Prefix + "/" + row.Key) && Overrides.CountBelow(Column.Prefix + "/" + row.Key) > 0);
 
     private int CountFor(ViewNode row) => Overrides?.CountBelow(Column.Prefix == "" ? row.Key : Column.Prefix + "/" + row.Key) ?? 0;
 
