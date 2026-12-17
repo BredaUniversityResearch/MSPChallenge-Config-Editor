@@ -1,4 +1,5 @@
 @inject WorkspaceService Service
+@inject IJSRuntime Js
 @* The heading of a region section in the Region values column, with the badges and the actions of the whole section. *@
 @{ var pending = Pending; }
 @if (pending != null)
@@ -19,6 +20,7 @@
         <div class="menu-backdrop" @onclick="CloseMenu" @onclick:stopPropagation></div>
         <div class="menu" style="@MenuStyle" @onclick:stopPropagation>
             <button disabled="@(Region.ViewPath == null)" @onclick="GoToRegion">Go to region field</button>
+            <button disabled="@(Region.Value == null)" title="Copy the value of this region as JSON" @onclick="CopyJson">Copy JSON</button>
             @if (CanReset)
             {
                 <button disabled="@(!Overridden || Service.RegionBusy)" title="Remove everything the region sets here" @onclick="Reset">Reset to generic</button>
@@ -53,6 +55,16 @@
 
     private WorkspaceService.PendingRegionEdit? Pending =>
         Service.PendingRegion is { Whole: true } p && p.Row.RegionPath == Region.RegionPath && p.Row.ViewPath == Region.ViewPath ? p : null;
+
+    private async Task CopyJson()
+    {
+        _menu = false;
+        if (Region.Value == null) return;
+        var text = JsonWriter.Indented(Region.Value);
+        Service.Clipboard = text; // paste works inside the app even when the browser blocks the clipboard
+        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", text); }
+        catch (JSException) { }
+    }
 
     private async Task GoToRegion() { _menu = false; await OnOpenRegion.InvokeAsync(Region); }
 
