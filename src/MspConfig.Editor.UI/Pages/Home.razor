@@ -72,7 +72,13 @@
     private bool _fsa;
     private bool _sideOpen = true;
 
-    private void ToggleSide() => _sideOpen = !_sideOpen;
+    private const string FoldedKey = "msp-config-editor-folded", SideKey = "msp-config-editor-side";
+
+    private void ToggleSide()
+    {
+        _sideOpen = !_sideOpen;
+        _ = Js.InvokeVoidAsync("localStorage.setItem", SideKey, _sideOpen ? "open" : "closed").AsTask();
+    }
 
     private bool _dark;
     private const string ThemeKey = "msp-config-editor-theme";
@@ -97,6 +103,18 @@
     protected override async Task OnInitializedAsync()
     {
         try { _dark = await Js.InvokeAsync<string?>("localStorage.getItem", ThemeKey) == "dark"; } catch (Exception) { }
+        try
+        {
+            // the folded folders of the file tree and the file panel come back as they were left
+            _sideOpen = await Js.InvokeAsync<string?>("localStorage.getItem", SideKey) != "closed";
+            if (await Js.InvokeAsync<string?>("localStorage.getItem", FoldedKey) is { Length: > 0 } folded
+                && System.Text.Json.JsonSerializer.Deserialize<string[]>(folded) is { } keys)
+            {
+                Service.LoadCollapsed(keys);
+                _foldedSaved = folded;
+            }
+        }
+        catch (Exception) { }
         // what to come back to: the address bar (a reload keeps it), else the last visit; read before anything else
         // can change the address
         var q = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
@@ -201,8 +219,18 @@
 
     // remembers where you are for the next visit (the address bar only helps within this one)
     private string? _lastSaved;
+    private string? _foldedSaved;
+    private async Task RememberFoldedAsync()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(Service.Collapsed.OrderBy(k => k, StringComparer.Ordinal));
+        if (json == _foldedSaved) return;
+        _foldedSaved = json;
+        try { await Js.InvokeVoidAsync("localStorage.setItem", FoldedKey, json); } catch (Exception) { }
+    }
+
     private async Task RememberAsync()
     {
+        await RememberFoldedAsync();
         if (Service.SelectedWorkspace is not { } w) return;
         var json = System.Text.Json.JsonSerializer.Serialize(
             new Last(w.Label, Service.SelectedFile?.Path, Service.Columns?.CurrentPath() ?? ""),

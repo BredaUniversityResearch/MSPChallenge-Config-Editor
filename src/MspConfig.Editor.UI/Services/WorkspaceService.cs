@@ -219,6 +219,10 @@ public sealed class WorkspaceService
     private int _openVersion;
     private string? _pendingPath;
 
+    /// <summary>The folded folders of the file tree ("workspace label", a line feed, the folder path): kept between visits.</summary>
+    public IReadOnlyCollection<string> Collapsed => _collapsed;
+    public void LoadCollapsed(IEnumerable<string> keys) { _collapsed.Clear(); foreach (var k in keys) _collapsed.Add(k); }
+
     public bool IsExpanded(Workspace w, string folderPath) => !_collapsed.Contains(w.Label + "\n" + folderPath);
 
     public void Toggle(Workspace w, string folderPath)
